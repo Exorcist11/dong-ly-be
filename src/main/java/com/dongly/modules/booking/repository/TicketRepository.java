@@ -15,4 +15,40 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
     Optional<Ticket> findByBookingItemId(UUID bookingItemId);
 
     boolean existsByTicketCode(String ticketCode);
+
+    @org.springframework.data.jpa.repository.Query("""
+        SELECT t FROM Ticket t
+        JOIN FETCH t.bookingItem bi
+        JOIN FETCH bi.booking b
+        LEFT JOIN FETCH bi.trip tr
+        LEFT JOIN FETCH tr.route r
+        LEFT JOIN FETCH tr.vehicle v
+        WHERE bi.booking.id = :bookingId
+        ORDER BY bi.seatCode ASC
+    """)
+    java.util.List<Ticket> findByBookingId(@org.springframework.data.repository.query.Param("bookingId") UUID bookingId);
+
+    @org.springframework.data.jpa.repository.Query("""
+        SELECT t FROM Ticket t
+        JOIN FETCH t.bookingItem bi
+        JOIN FETCH bi.booking b
+        LEFT JOIN FETCH b.customer c
+        LEFT JOIN FETCH bi.trip tr
+        LEFT JOIN FETCH tr.route r
+        LEFT JOIN FETCH tr.vehicle v
+        LEFT JOIN FETCH bi.pickupStop ps
+        LEFT JOIN FETCH ps.stopPoint psp
+        LEFT JOIN FETCH bi.dropoffStop ds
+        LEFT JOIN FETCH ds.stopPoint dsp
+        WHERE t.ticketCode = :ticketCode
+    """)
+    Optional<Ticket> findByTicketCodeWithDetails(@org.springframework.data.repository.query.Param("ticketCode") String ticketCode);
+
+    @org.springframework.data.jpa.repository.Query("""
+        SELECT t FROM Ticket t
+        JOIN FETCH t.bookingItem bi
+        JOIN FETCH bi.booking b
+        WHERE bi.id IN :bookingItemIds
+    """)
+    java.util.List<Ticket> findByBookingItemIdIn(@org.springframework.data.repository.query.Param("bookingItemIds") java.util.Collection<UUID> bookingItemIds);
 }

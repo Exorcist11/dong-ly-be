@@ -27,13 +27,16 @@ public class CrmBookingController {
 
     private final CrmBookingQueryService crmBookingQueryService;
     private final com.dongly.modules.booking.service.CrmBookingTransactionService crmBookingTransactionService;
+    private final com.dongly.modules.booking.service.TicketService ticketService;
 
     public CrmBookingController(
             CrmBookingQueryService crmBookingQueryService,
-            com.dongly.modules.booking.service.CrmBookingTransactionService crmBookingTransactionService
+            com.dongly.modules.booking.service.CrmBookingTransactionService crmBookingTransactionService,
+            com.dongly.modules.booking.service.TicketService ticketService
     ) {
         this.crmBookingQueryService = crmBookingQueryService;
         this.crmBookingTransactionService = crmBookingTransactionService;
+        this.ticketService = ticketService;
     }
 
     @Operation(summary = "Tìm kiếm chuyến xe khả dụng cho CRM theo tuyến/ngày (Yêu cầu quyền BOOKING_READ)")
@@ -107,6 +110,26 @@ public class CrmBookingController {
     ) {
         com.dongly.modules.booking.dto.BookingResponse response = crmBookingQueryService.getBookingDetail(id);
         return ResponseEntity.ok(ApiResponse.success("Lấy thông tin chi tiết đơn đặt vé thành công", response));
+    }
+
+    @Operation(summary = "Lấy danh sách vé điện tử kèm mã QR của đơn đặt vé (Yêu cầu quyền BOOKING_READ)")
+    @GetMapping("/{id}/tickets")
+    @PreAuthorize("hasAuthority('BOOKING_READ')")
+    public ResponseEntity<ApiResponse<java.util.List<com.dongly.modules.booking.dto.TicketResponse>>> getBookingTickets(
+            @PathVariable UUID id
+    ) {
+        java.util.List<com.dongly.modules.booking.dto.TicketResponse> tickets = ticketService.getTicketsByBookingId(id);
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách vé điện tử thành công", tickets));
+    }
+
+    @Operation(summary = "Lấy thông tin thanh toán của đơn đặt vé phục vụ CRM (Yêu cầu quyền BOOKING_READ)")
+    @GetMapping("/{id}/payment")
+    @PreAuthorize("hasAuthority('BOOKING_READ')")
+    public ResponseEntity<ApiResponse<com.dongly.modules.booking.dto.BookingPaymentInfoResponse>> getBookingPayment(
+            @PathVariable UUID id
+    ) {
+        com.dongly.modules.booking.dto.BookingPaymentInfoResponse response = crmBookingQueryService.getBookingPaymentInfo(id);
+        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin thanh toán thành công", response));
     }
 
     @Operation(summary = "Hủy đơn đặt vé theo quy định (Yêu cầu quyền BOOKING_MANAGE)")

@@ -74,6 +74,7 @@ public class CrmBookingTransactionService {
     private final BookingItemRepository bookingItemRepository;
     private final PaymentRepository paymentRepository;
     private final TicketRepository ticketRepository;
+    private final TicketIssuanceService ticketIssuanceService;
     private final org.springframework.transaction.support.TransactionTemplate transactionTemplate;
 
     public CrmBookingTransactionService(
@@ -85,6 +86,7 @@ public class CrmBookingTransactionService {
             BookingItemRepository bookingItemRepository,
             PaymentRepository paymentRepository,
             TicketRepository ticketRepository,
+            TicketIssuanceService ticketIssuanceService,
             @org.springframework.beans.factory.annotation.Autowired(required = false)
             org.springframework.transaction.PlatformTransactionManager transactionManager
     ) {
@@ -96,6 +98,7 @@ public class CrmBookingTransactionService {
         this.bookingItemRepository = bookingItemRepository;
         this.paymentRepository = paymentRepository;
         this.ticketRepository = ticketRepository;
+        this.ticketIssuanceService = ticketIssuanceService;
         if (transactionManager != null) {
             org.springframework.transaction.support.TransactionTemplate tt =
                     new org.springframework.transaction.support.TransactionTemplate(transactionManager);
@@ -412,26 +415,16 @@ public class CrmBookingTransactionService {
                 .build();
         paymentRepository.save(payment);
 
-        // 9. Phát hành vé điện tử (Ticket) kèm mã QR cho từng ghế
-        for (BookingItem item : savedBooking.getItems()) {
-            String ticketCode = generateTicketCode(now, item.getSeatCode());
-            String qrData = String.format("DL|%s|%s|%s|%s",
-                    savedBooking.getBookingCode(), ticketCode, item.getSeatCode(), trip.getCode());
-
-            Ticket ticket = Ticket.builder()
-                    .ticketCode(ticketCode)
-                    .bookingItem(item)
-                    .qrCodeData(qrData)
-                    .status(TicketStatus.ISSUED)
-                    .issuedAt(now)
-                    .build();
-            ticketRepository.save(ticket);
-        }
+        // 9. Phát hành vé điện tử (Ticket) kèm mã QR JWT cho từng ghế
+        List<Ticket> issuedTickets = ticketIssuanceService.issueTicketsForBooking(savedBooking, now);
+        Map<UUID, Ticket> ticketMap = issuedTickets.stream()
+                .filter(t -> t.getBookingItem() != null)
+                .collect(Collectors.toMap(t -> t.getBookingItem().getId(), Function.identity(), (a, b) -> a));
 
         log.info("Xác nhận đơn vé thành công: bookingCode={}, totalAmount={} đ, staff={}",
                 savedBooking.getBookingCode(), savedBooking.getTotalAmount(), staffUsername);
 
-        return BookingResponse.fromEntity(savedBooking);
+        return BookingResponse.fromEntity(savedBooking, ticketMap);
     }
 
     /**
@@ -489,8 +482,25 @@ public class CrmBookingTransactionService {
             booking.setNote(updatedNote);
         }
 
+        List<UUID> itemIds = new ArrayList<>();
         for (BookingItem item : booking.getItems()) {
             item.setStatus(BookingItemStatus.CANCELLED);
+            if (item.getId() != null) {
+                itemIds.add(item.getId());
+            }
+        }
+
+        // Đồng bộ cập nhật trạng thái vé điện tử sang CANCELLED
+        if (!itemIds.isEmpty()) {
+            List<Ticket> tickets = ticketRepository.findByBookingItemIdIn(itemIds);
+            for (Ticket ticket : tickets) {
+                ticket.setStatus(TicketStatus.CANCELLED);
+            }
+            if (!tickets.isEmpty()) {
+                ticketRepository.saveAll(tickets);
+                log.info("Đã chuyển {} vé điện tử sang trạng thái CANCELLED cho đơn {}",
+                        tickets.size(), booking.getBookingCode());
+            }
         }
 
         Booking saved = bookingRepository.save(booking);

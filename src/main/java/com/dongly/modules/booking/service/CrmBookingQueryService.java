@@ -51,19 +51,25 @@ public class CrmBookingQueryService {
     private final RouteStopRepository routeStopRepository;
     private final com.dongly.modules.booking.repository.BookingItemRepository bookingItemRepository;
     private final com.dongly.modules.booking.repository.BookingRepository bookingRepository;
+    private final com.dongly.modules.booking.repository.PaymentRepository paymentRepository;
+    private final com.dongly.modules.booking.repository.TicketRepository ticketRepository;
 
     public CrmBookingQueryService(
             TripRepository tripRepository,
             VehicleSeatRepository vehicleSeatRepository,
             RouteStopRepository routeStopRepository,
             com.dongly.modules.booking.repository.BookingItemRepository bookingItemRepository,
-            com.dongly.modules.booking.repository.BookingRepository bookingRepository
+            com.dongly.modules.booking.repository.BookingRepository bookingRepository,
+            com.dongly.modules.booking.repository.PaymentRepository paymentRepository,
+            com.dongly.modules.booking.repository.TicketRepository ticketRepository
     ) {
         this.tripRepository = tripRepository;
         this.vehicleSeatRepository = vehicleSeatRepository;
         this.routeStopRepository = routeStopRepository;
         this.bookingItemRepository = bookingItemRepository;
         this.bookingRepository = bookingRepository;
+        this.paymentRepository = paymentRepository;
+        this.ticketRepository = ticketRepository;
     }
 
     /**
@@ -114,7 +120,28 @@ public class CrmBookingQueryService {
     public com.dongly.modules.booking.dto.BookingResponse getBookingDetail(UUID id) {
         com.dongly.modules.booking.entity.Booking booking = bookingRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new ResourceNotFoundException("đơn đặt vé", id));
-        return com.dongly.modules.booking.dto.BookingResponse.fromEntity(booking);
+
+        java.util.List<com.dongly.modules.booking.entity.Ticket> tickets = ticketRepository.findByBookingId(id);
+        Map<UUID, com.dongly.modules.booking.entity.Ticket> ticketMap = tickets.stream()
+                .filter(t -> t.getBookingItem() != null)
+                .collect(Collectors.toMap(t -> t.getBookingItem().getId(), Function.identity(), (a, b) -> a));
+
+        return com.dongly.modules.booking.dto.BookingResponse.fromEntity(booking, ticketMap);
+    }
+
+    /**
+     * Lấy thông tin thanh toán của đơn đặt vé phục vụ CRM
+     */
+    @Transactional(readOnly = true)
+    public com.dongly.modules.booking.dto.BookingPaymentInfoResponse getBookingPaymentInfo(UUID id) {
+        if (!bookingRepository.existsById(id)) {
+            throw new ResourceNotFoundException("đơn đặt vé", id);
+        }
+        com.dongly.modules.booking.entity.Payment payment = paymentRepository
+                .findFirstByBookingIdOrderByCreatedAtDesc(id)
+                .orElseThrow(() -> new ResourceNotFoundException("thông tin thanh toán của đơn", id));
+
+        return com.dongly.modules.booking.dto.BookingPaymentInfoResponse.fromEntity(payment);
     }
 
     /**

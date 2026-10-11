@@ -85,6 +85,9 @@ class CrmBookingTransactionServiceTest {
     @Mock
     private TicketRepository ticketRepository;
 
+    @Mock
+    private com.dongly.modules.booking.service.TicketIssuanceService ticketIssuanceService;
+
     @InjectMocks
     private CrmBookingTransactionService transactionService;
 
@@ -268,7 +271,7 @@ class CrmBookingTransactionServiceTest {
         assertThat(response).isNotNull();
         assertThat(response.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
         verify(paymentRepository).save(any());
-        verify(ticketRepository).save(any());
+        verify(ticketIssuanceService).issueTicketsForBooking(any(), any());
     }
 
     @Test
@@ -388,14 +391,24 @@ class CrmBookingTransactionServiceTest {
                 .items(List.of(item1))
                 .build();
 
+        com.dongly.modules.booking.entity.Ticket ticket = com.dongly.modules.booking.entity.Ticket.builder()
+                .id(UUID.randomUUID())
+                .ticketCode("TK-261011-A01-1234")
+                .bookingItem(item1)
+                .status(com.dongly.modules.booking.entity.TicketStatus.ISSUED)
+                .build();
+
         when(bookingRepository.findByIdWithDetails(bookingId)).thenReturn(Optional.of(booking));
+        when(ticketRepository.findByBookingItemIdIn(any())).thenReturn(List.of(ticket));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(i -> i.getArgument(0));
 
         BookingResponse response = transactionService.cancelBooking(bookingId, "Khách bận việc đột xuất", staffUser);
 
         assertThat(response.getStatus()).isEqualTo(BookingStatus.CANCELLED);
         assertThat(booking.getItems().get(0).getStatus()).isEqualTo(BookingItemStatus.CANCELLED);
+        assertThat(ticket.getStatus()).isEqualTo(com.dongly.modules.booking.entity.TicketStatus.CANCELLED);
         assertThat(booking.getNote()).contains("Lý do hủy: Khách bận việc đột xuất");
+        verify(ticketRepository).saveAll(any());
         verify(bookingRepository).save(booking);
     }
 

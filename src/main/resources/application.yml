@@ -49,3 +49,17 @@ app:
       refresh-token-expiration-seconds: ${JWT_REFRESH_TOKEN_EXPIRATION_SECONDS:604800}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4200}
+  payment:
+    gateways:
+      vnpay:
+        enabled: ${VNPAY_ENABLED:true}
+        tmn-code: ${VNPAY_TMN_CODE:DEMOTMN1}
+        hash-secret: ${VNPAY_HASH_SECRET:DEMOHASHSECRET123456789012345678901234567890}
+        payment-url: ${VNPAY_PAYMENT_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+        return-url: ${VNPAY_RETURN_URL:http://localhost:4200/payment/vnpay-return}
+        query-url: ${VNPAY_QUERY_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+        timeout-seconds: 15
+      mock:
+        enabled: true
+        secret-key: ${MOCK_PAYMENT_SECRET:dongly-mock-payment-secret-key-123456}
+        checkout-base-url: ${MOCK_CHECKOUT_URL:http://localhost:8080/api/v1/payments/mock-portal}

@@ -96,12 +96,32 @@ class FleetIntegrationTest {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
+    @Autowired(required = false)
+    private com.dongly.modules.booking.repository.TicketRepository ticketRepository;
+
+    @Autowired(required = false)
+    private com.dongly.modules.booking.repository.PaymentRepository paymentRepository;
+
+    @Autowired(required = false)
+    private com.dongly.modules.booking.repository.BookingItemRepository bookingItemRepository;
+
+    @Autowired(required = false)
+    private com.dongly.modules.booking.repository.BookingRepository bookingRepository;
+
+    @Autowired(required = false)
+    private com.dongly.modules.trip.repository.TripRepository tripRepository;
+
     private String adminToken;
     private String readOnlyToken;
     private Vehicle sampleVehicle;
 
     @BeforeEach
     void setUp() {
+        if (ticketRepository != null) ticketRepository.deleteAll();
+        if (paymentRepository != null) paymentRepository.deleteAll();
+        if (bookingItemRepository != null) bookingItemRepository.deleteAll();
+        if (bookingRepository != null) bookingRepository.deleteAll();
+        if (tripRepository != null) tripRepository.deleteAll();
         seatRepository.deleteAll();
         vehicleRepository.deleteAll();
         driverRepository.deleteAll();

@@ -59,7 +59,20 @@ public class BookingItemResponse {
     @Schema(description = "Trạng thái của ghế")
     private BookingItemStatus status;
 
+    @Schema(description = "Mã vé điện tử", example = "TK-261011-A01-ABCD")
+    private String ticketCode;
+
+    @Schema(description = "Chuỗi JWT ký số mã QR của vé")
+    private String qrCodeData;
+
+    @Schema(description = "Trạng thái vé điện tử")
+    private com.dongly.modules.booking.entity.TicketStatus ticketStatus;
+
     public static BookingItemResponse fromEntity(BookingItem item) {
+        return fromEntity(item, null);
+    }
+
+    public static BookingItemResponse fromEntity(BookingItem item, com.dongly.modules.booking.entity.Ticket ticket) {
         if (item == null) return null;
 
         BookingItemResponseBuilder builder = BookingItemResponse.builder()
@@ -84,6 +97,12 @@ public class BookingItemResponse {
 
         if (item.getDropoffStop() != null && item.getDropoffStop().getStopPoint() != null) {
             builder.dropoffStopName(item.getDropoffStop().getStopPoint().getName());
+        }
+
+        if (ticket != null) {
+            builder.ticketCode(ticket.getTicketCode())
+                    .qrCodeData(ticket.getQrCodeData())
+                    .ticketStatus(ticket.getStatus());
         }
 
         return builder.build();

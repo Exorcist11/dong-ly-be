@@ -124,4 +124,16 @@ public class BookingResponse {
 
         return builder.build();
     }
+
+    public static BookingResponse fromEntity(Booking booking, java.util.Map<UUID, com.dongly.modules.booking.entity.Ticket> ticketMap) {
+        if (booking == null) return null;
+
+        BookingResponse response = fromEntity(booking);
+        if (ticketMap != null && booking.getItems() != null) {
+            response.setItems(booking.getItems().stream()
+                    .map(item -> BookingItemResponse.fromEntity(item, ticketMap.get(item.getId())))
+                    .toList());
+        }
+        return response;
+    }
 }
