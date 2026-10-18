@@ -1,0 +1,15 @@
+name: CI/CD Deploy Backend
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - name: Deploy Backend on Local Server
+        run: |
+          cd /home/dngx/Documents/dong-ly
+          ./deploy.sh pull-backend
