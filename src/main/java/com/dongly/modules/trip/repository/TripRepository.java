@@ -38,6 +38,17 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
     """)
     List<Trip> findActiveTripsDepartingBetween(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
 
+    /** Mọi chuyến khởi hành trong khoảng thời gian, kể cả chuyến hủy, kèm tuyến, xe và tài xế. */
+    @Query("""
+        SELECT t FROM Trip t
+        JOIN FETCH t.route r
+        JOIN FETCH t.vehicle v
+        JOIN FETCH t.driver d
+        WHERE t.departureTime >= :from AND t.departureTime < :to
+        ORDER BY t.departureTime ASC
+    """)
+    List<Trip> findAllDepartingBetween(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
     List<Trip> findByTripRunIdAndDepartureTimeBetween(
             UUID tripRunId,
             OffsetDateTime fromDate,

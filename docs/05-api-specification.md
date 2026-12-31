@@ -370,6 +370,20 @@ Phản hồi phân trang tuân thủ mẫu:
 * `from`, `to` dạng `YYYY-MM-DD`, tính cả hai đầu, theo giờ Việt Nam, tối đa 366 ngày.
 * Tiền thu tính theo ngày thu, tiền hoàn trừ vào ngày hoàn. Dashboard dùng cùng cách tính.
 
+### 7.1b. Chi phí và lãi lỗ chuyến
+
+| Method | Endpoint | Quyền yêu cầu | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/trips/{id}/expenses` | `hasAuthority('TRIP_EXPENSE_READ')` | Bảng chi phí, kèm chi phí chuyến cùng tuyến gần nhất để điền nhanh. |
+| `PUT` | `/api/v1/trips/{id}/expenses` | `hasAuthority('TRIP_EXPENSE_MANAGE')` | Lưu cả bảng. Loại không gửi lên thì bị xóa. |
+| `GET` | `/api/v1/reports/trip-profit?from=&to=` | `hasAuthority('TRIP_EXPENSE_READ')` | Lãi lỗ theo chuyến, tuyến, xe và loại chi phí. |
+| `GET` | `/api/v1/reports/trip-profit/export?from=&to=` | `hasAuthority('TRIP_EXPENSE_READ')` | File Excel. |
+
+* Doanh thu và lãi là `null` (Excel không có cột) khi người gọi thiếu quyền `PAYMENT_READ`.
+* Báo cáo tính theo **ngày xe chạy**, khác báo cáo doanh thu (tính theo ngày thu tiền), nên hai con số có thể lệch nhau.
+* `PUT` phải gửi lại `revision` đã nhận khi mở bảng; nếu người khác vừa sửa thì trả `409`.
+* `tripsMissingExpenses`: số chuyến đã chạy chưa nhập chi phí, khi đó lãi đang cao hơn thực tế.
+
 ### 7.2. Thông báo khách đặt trên web (`/api/v1/crm/online-bookings`)
 
 | Method | Endpoint | Quyền yêu cầu | Mô tả |

@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,6 +28,16 @@ public interface PaymentAuditLogRepository extends JpaRepository<PaymentAuditLog
           AND a.createdAt >= :from AND a.createdAt < :to
     """)
     List<PaymentAuditLog> findRefunds(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
+    /** Tiền đã hoàn của từng chuyến: [tripId, amount]. */
+    @Query("""
+        SELECT b.trip.id, SUM(a.amount) FROM PaymentAuditLog a
+        JOIN a.booking b
+        WHERE a.toStatus = com.dongly.modules.booking.entity.PaymentStatus.REFUNDED
+          AND b.trip.id IN :tripIds
+        GROUP BY b.trip.id
+    """)
+    List<Object[]> sumRefundedByTrip(@Param("tripIds") Collection<UUID> tripIds);
 
     List<PaymentAuditLog> findByPaymentIdOrderByCreatedAtDesc(UUID paymentId);
 }

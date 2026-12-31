@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,6 +61,17 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
         GROUP BY p.id
     """)
     List<Object[]> countSeatsOfCollected(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
+    /** Tiền đã thu của từng chuyến, kể cả khoản sau đó được hoàn: [tripId, amount]. */
+    @Query("""
+        SELECT b.trip.id, SUM(p.amount) FROM Payment p
+        JOIN p.booking b
+        WHERE p.status IN (com.dongly.modules.booking.entity.PaymentStatus.PAID,
+                           com.dongly.modules.booking.entity.PaymentStatus.REFUNDED)
+          AND b.trip.id IN :tripIds
+        GROUP BY b.trip.id
+    """)
+    List<Object[]> sumCollectedByTrip(@Param("tripIds") Collection<UUID> tripIds);
 
     Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 

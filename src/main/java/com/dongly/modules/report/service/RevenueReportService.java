@@ -1,7 +1,5 @@
 package com.dongly.modules.report.service;
 
-import com.dongly.common.exception.AppException;
-import com.dongly.common.exception.ErrorCode;
 import com.dongly.modules.booking.entity.Booking;
 import com.dongly.modules.booking.entity.Payment;
 import com.dongly.modules.booking.repository.PaymentRepository;
@@ -18,9 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,10 +29,6 @@ import java.util.function.Function;
 @Service
 @RequiredArgsConstructor
 public class RevenueReportService {
-
-    static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
-    static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final int MAX_DAYS = 366;
 
     private final PaymentRepository paymentRepository;
     private final PaymentAuditLogRepository auditLogRepository;
@@ -55,14 +46,9 @@ public class RevenueReportService {
     }
 
     private List<RevenueEntry> loadEntries(LocalDate from, LocalDate to) {
-        if (to.isBefore(from)) {
-            throw new AppException(ErrorCode.INVALID_ARGUMENT, "Ngày kết thúc phải từ ngày bắt đầu trở đi");
-        }
-        if (ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) {
-            throw new AppException(ErrorCode.INVALID_ARGUMENT, "Mỗi báo cáo tối đa " + MAX_DAYS + " ngày");
-        }
-        OffsetDateTime start = from.atStartOfDay(VIETNAM).toOffsetDateTime();
-        OffsetDateTime end = to.plusDays(1).atStartOfDay(VIETNAM).toOffsetDateTime();
+        ReportPeriod period = new ReportPeriod(from, to);
+        OffsetDateTime start = period.start();
+        OffsetDateTime end = period.end();
 
         Map<UUID, Long> tickets = new HashMap<>();
         paymentRepository.countSeatsOfCollected(start, end).forEach(row -> tickets.put((UUID) row[0], (Long) row[1]));
@@ -93,7 +79,7 @@ public class RevenueReportService {
         Map<String, Totals> daily = new LinkedHashMap<>();
         from.datesUntil(to.plusDays(1)).forEach(day -> daily.put(day.toString(), Totals.ZERO));
         entries.forEach(e -> daily.merge(
-                e.time().atZoneSameInstant(VIETNAM).toLocalDate().toString(), e.toTotals(), Totals::plus));
+                e.time().atZoneSameInstant(ReportPeriod.VIETNAM).toLocalDate().toString(), e.toTotals(), Totals::plus));
 
         return new RevenueReportResponse(
                 from,

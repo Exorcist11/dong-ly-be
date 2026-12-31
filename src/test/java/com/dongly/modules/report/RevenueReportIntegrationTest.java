@@ -1,8 +1,7 @@
 package com.dongly.modules.report;
 
-import org.springframework.security.test.context.support.WithMockUser;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import com.dongly.common.exception.AppException;
+import com.dongly.modules.booking.dto.BookingResponse;
 import com.dongly.modules.booking.entity.Payment;
 import com.dongly.modules.booking.repository.PaymentRepository;
 import com.dongly.modules.dashboard.dto.DashboardRange;
@@ -11,102 +10,27 @@ import com.dongly.modules.payment.dto.ManualRefundRequest;
 import com.dongly.modules.payment.service.CounterAndRefundPaymentService;
 import com.dongly.modules.report.dto.RevenueReportResponse;
 import com.dongly.modules.report.service.RevenueReportService;
-import org.dhatim.fastexcel.reader.ReadableWorkbook;
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.ZoneId;
-import com.dongly.common.exception.AppException;
-import com.dongly.modules.booking.dto.BookingResponse;
-import com.dongly.modules.booking.dto.ConfirmBookingRequest;
-import com.dongly.modules.booking.dto.HoldSeatsRequest;
-import com.dongly.modules.booking.dto.PassengerItemRequest;
-import com.dongly.modules.booking.dto.PaymentRequest;
-import com.dongly.modules.booking.entity.PaymentMethod;
-import com.dongly.modules.booking.service.CrmBookingTransactionService;
-import com.dongly.modules.fleet.entity.Driver;
-import com.dongly.modules.fleet.entity.DriverStatus;
-import com.dongly.modules.fleet.entity.SeatStatus;
-import com.dongly.modules.fleet.entity.SeatType;
-import com.dongly.modules.fleet.entity.Vehicle;
-import com.dongly.modules.fleet.entity.VehicleSeat;
-import com.dongly.modules.fleet.entity.VehicleStatus;
-import com.dongly.modules.fleet.entity.VehicleType;
-import com.dongly.modules.route.entity.CommonStatus;
-import com.dongly.modules.route.entity.Location;
-import com.dongly.modules.route.entity.Route;
-import com.dongly.modules.route.entity.RouteStop;
-import com.dongly.modules.route.entity.StopPoint;
-import com.dongly.modules.trip.entity.Trip;
-import com.dongly.modules.trip.entity.TripStatus;
-import com.dongly.security.CurrentUser;
-import jakarta.persistence.EntityManager;
-import org.junit.jupiter.api.BeforeEach;
+import java.util.List;
+import org.dhatim.fastexcel.reader.ReadableWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Set;
-import java.util.UUID;
+import org.springframework.security.test.context.support.WithMockUser;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
-@Transactional
-class RevenueReportIntegrationTest {
+class RevenueReportIntegrationTest extends ReportTestFixture {
 
-    private static final String PHONE = "0987654321";
-
-    @Autowired private CrmBookingTransactionService transactionService;
-    @Autowired private MockMvc mockMvc;
     @Autowired private RevenueReportService reportService;
     @Autowired private DashboardService dashboardService;
     @Autowired private CounterAndRefundPaymentService refundService;
     @Autowired private PaymentRepository paymentRepository;
-    @Autowired private EntityManager em;
-
-    private final CurrentUser staff = new CurrentUser(UUID.randomUUID(), "staff_a", "a@dongly.vn", Set.of("STAFF"), Set.of());
-
-    private Trip trip;
-    private VehicleSeat a1;
-    private VehicleSeat a2;
-    private VehicleSeat vip;
-    private RouteStop firstStop;
-    private RouteStop secondStop;
-
-    @BeforeEach
-    void setUp() {
-        String suffix = UUID.randomUUID().toString().substring(0, 6);
-        Location origin = save(Location.builder().code("O" + suffix).name("Thanh Hóa").province("Thanh Hóa").status(CommonStatus.ACTIVE).build());
-        Location destination = save(Location.builder().code("D" + suffix).name("Hà Nội").province("Hà Nội").status(CommonStatus.ACTIVE).build());
-        Route route = save(Route.builder().code("R" + suffix).name("Tuyến " + suffix)
-                .originLocation(origin).destinationLocation(destination).status(CommonStatus.ACTIVE).build());
-        firstStop = saveStop(route, origin, "Big C " + suffix, 1);
-        secondStop = saveStop(route, origin, "Cầu Hạc " + suffix, 2);
-        Vehicle vehicle = save(Vehicle.builder().plateNumber("36B-" + suffix).vehicleType(VehicleType.LIMOUSINE).brand("Thaco")
-                .status(VehicleStatus.ACTIVE).totalFloors(1).totalRows(5).totalColumns(3).totalSeats(10).build());
-        a1 = saveSeat(vehicle, "A1", 1, BigDecimal.ZERO);
-        a2 = saveSeat(vehicle, "A2", 2, BigDecimal.ZERO);
-        vip = saveSeat(vehicle, "V1", 3, new BigDecimal("50000.00"));
-        trip = save(Trip.builder().code("T" + suffix).route(route).vehicle(vehicle)
-                .driver(saveDriver("1" + suffix)).assistantDriver(saveDriver("2" + suffix))
-                .departureTime(OffsetDateTime.now().plusHours(1))
-                .estimatedArrivalTime(OffsetDateTime.now().plusHours(4))
-                .basePrice(new BigDecimal("200000.00")).status(TripStatus.READY).build());
-        em.flush();
-    }
-
-    private final LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
 
     @Test
     @DisplayName("Tiền thu tính vào ngày thu, tiền hoàn một phần trừ vào ngày hoàn; dashboard khớp báo cáo")
@@ -198,47 +122,5 @@ class RevenueReportIntegrationTest {
     private RevenueReportResponse.Totals routeTotals(LocalDate from, LocalDate to) {
         return reportService.getReport(from, to).byRoute().stream()
                 .filter(row -> row.label().equals(trip.getRoute().getName())).findFirst().orElseThrow().totals();
-    }
-
-    private UUID hold(VehicleSeat seat) {
-        UUID id = transactionService.holdSeats(HoldSeatsRequest.builder()
-                .tripId(trip.getId()).seatIds(List.of(seat.getId()))
-                .customerName("Nguyễn Văn A").customerPhone(PHONE).build(), staff).getBookingId();
-        em.flush();
-        return id;
-    }
-
-    private BookingResponse confirm(UUID bookingId, VehicleSeat seat, RouteStop pickup, String amount) {
-        BookingResponse response = transactionService.confirmBooking(bookingId, ConfirmBookingRequest.builder()
-                .customerName("Nguyễn Văn A").customerPhone(PHONE)
-                .passengers(List.of(PassengerItemRequest.builder().seatId(seat.getId()).passengerName("Khách " + seat.getSeatCode())
-                        .pickupStopId(pickup != null ? pickup.getId() : null).build()))
-                .payment(PaymentRequest.builder().method(PaymentMethod.CASH).amount(new BigDecimal(amount)).build())
-                .build(), staff);
-        em.flush();
-        return response;
-    }
-
-    private RouteStop saveStop(Route route, Location location, String name, int sequence) {
-        StopPoint point = save(StopPoint.builder().code("SP" + UUID.randomUUID().toString().substring(0, 8))
-                .name(name).address("Địa chỉ " + name).location(location).status(CommonStatus.ACTIVE).build());
-        return save(RouteStop.builder().route(route).stopPoint(point).sequence(sequence).build());
-    }
-
-    private VehicleSeat saveSeat(Vehicle vehicle, String code, int column, BigDecimal extra) {
-        return save(VehicleSeat.builder().vehicle(vehicle).seatCode(code).floor(1).rowIndex(1).columnIndex(column)
-                .seatType(SeatType.STANDARD).extraPrice(extra).status(SeatStatus.ACTIVE).build());
-    }
-
-    private Driver saveDriver(String suffix) {
-        return save(Driver.builder().code("DR" + suffix).fullName("Tài xế " + suffix)
-                .phone("09" + String.format("%08d", Math.abs(suffix.hashCode()) % 100_000_000))
-                .licenseNumber("LN" + suffix).licenseClass("E").status(DriverStatus.ACTIVE)
-                .build());
-    }
-
-    private <T> T save(T entity) {
-        em.persist(entity);
-        return entity;
     }
 }

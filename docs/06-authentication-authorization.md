@@ -39,7 +39,7 @@ Theo migration Flyway `V4__enhance_rbac_tables_and_seed_permissions.sql`, danh m
 ### 2.4. Phân hệ Vận tải & Nghiệp vụ Vé (Đã seed sẵn sàng cho các giai đoạn tiếp theo)
 * **Tuyến đường (`ROUTE`)**: `ROUTE_READ`, `ROUTE_MANAGE`.
 * **Đội xe & Tài xế (`FLEET`)**: `FLEET_READ`, `FLEET_MANAGE`.
-* **Lịch trình chuyến (`TRIP`)**: `TRIP_READ`, `TRIP_MANAGE`.
+* **Lịch trình chuyến (`TRIP`)**: `TRIP_READ`, `TRIP_MANAGE`, `TRIP_EXPENSE_READ`, `TRIP_EXPENSE_MANAGE` (chi phí chuyến, có lương; `V13` cấp cho `ADMIN`, `OPERATOR`).
 * **Đặt vé (`BOOKING`)**: `BOOKING_READ`, `BOOKING_MANAGE`.
 * **Vé điện tử (`TICKET`)**: `TICKET_READ`, `TICKET_CHECK_IN` (soát vé lên xe, `V12` cấp cho `ADMIN`, `OPERATOR`, `STAFF`).
 

@@ -7,9 +7,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,9 +23,6 @@ import java.time.LocalDate;
 @RequiredArgsConstructor
 public class RevenueReportController {
 
-    private static final MediaType XLSX =
-            MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-
     private final RevenueReportService reportService;
 
     @Operation(summary = "Báo cáo doanh thu theo kỳ, tối đa 366 ngày (Yêu cầu quyền PAYMENT_READ)")
@@ -44,10 +38,6 @@ public class RevenueReportController {
     public ResponseEntity<byte[]> export(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok()
-                .contentType(XLSX)
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
-                        .filename("doanh-thu_" + from + "_" + to + ".xlsx").build().toString())
-                .body(reportService.exportWorkbook(from, to));
+        return ExcelResponse.of("doanh-thu", from, to, reportService.exportWorkbook(from, to));
     }
 }
