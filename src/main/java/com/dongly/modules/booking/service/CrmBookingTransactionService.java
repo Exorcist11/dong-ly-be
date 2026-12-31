@@ -497,7 +497,10 @@ public class CrmBookingTransactionService {
 
         // Đồng bộ cập nhật trạng thái vé điện tử sang CANCELLED
         if (!itemIds.isEmpty()) {
-            List<Ticket> tickets = ticketRepository.findByBookingItemIdIn(itemIds);
+            List<Ticket> tickets = ticketRepository.findByBookingItemIdInForUpdate(itemIds);
+            if (tickets.stream().anyMatch(ticket -> ticket.getStatus() == TicketStatus.CHECKED_IN)) {
+                throw new BusinessRuleException("Đơn có khách đã lên xe nên không hủy được. Nếu soát nhầm, hãy hoàn tác ở trang Soát vé trước");
+            }
             for (Ticket ticket : tickets) {
                 ticket.setStatus(TicketStatus.CANCELLED);
             }

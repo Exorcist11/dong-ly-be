@@ -14,6 +14,14 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     Optional<Ticket> findByBookingItemId(UUID bookingItemId);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT t FROM Ticket t WHERE t.ticketCode = :ticketCode")
+    Optional<Ticket> findByTicketCodeForUpdate(@org.springframework.data.repository.query.Param("ticketCode") String ticketCode);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT t FROM Ticket t WHERE t.bookingItem.id IN :bookingItemIds")
+    java.util.List<Ticket> findByBookingItemIdInForUpdate(@org.springframework.data.repository.query.Param("bookingItemIds") java.util.Collection<UUID> bookingItemIds);
+
     boolean existsByTicketCode(String ticketCode);
 
     /** Thời điểm phát hành của các vé còn hiệu lực trong khoảng thời gian. */

@@ -30,6 +30,8 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+// Chỉ ghi cột thay đổi: cấp lại QR cùng lúc với soát vé không được ghi đè trạng thái đã lên xe
+@org.hibernate.annotations.DynamicUpdate
 @Entity
 @Table(name = "tickets")
 public class Ticket {
@@ -58,6 +60,9 @@ public class Ticket {
 
     @Column(name = "checked_in_at")
     private OffsetDateTime checkedInAt;
+
+    @Column(name = "checked_in_by", length = 50)
+    private String checkedInBy;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

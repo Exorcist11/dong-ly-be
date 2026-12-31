@@ -339,6 +339,13 @@ Phản hồi phân trang tuân thủ mẫu:
 * Đơn `CONFIRMED`: chỉ đổi sang ghế cùng giá; mã vé giữ nguyên, mã QR được ký lại.
 * **Lỗi có thể trả về**: `409` (`SEAT_ALREADY_RESERVED`) ghế đã có người giữ/đặt; `422` chuyến đã xuất bến, khác giá hoặc vé đã check-in; lỗi `SEAT_HOLD_EXPIRED` khi hết hạn giữ chỗ.
 
+### 6.7. Soát vé lên xe (`POST /api/v1/crm/tickets/check-in`)
+* **Quyền hạn**: `hasAuthority('TICKET_CHECK_IN')`
+* **Request Body**: `{ "tripId": "<UUID>", "qrCode": "<nội dung QR>" }` khi quét, hoặc `{ "tripId": "<UUID>", "ticketCode": "TK-..." }` khi nhân viên tự chọn khách. Mã quét từ camera phải gửi ở `qrCode` vì chỉ trường này được kiểm tra chữ ký.
+* **Response `result`**: `ACCEPTED`, `ALREADY_CHECKED_IN`, `WRONG_TRIP`, `CANCELLED`, kèm thông tin vé.
+* **Lỗi có thể trả về**: `400` QR không hợp lệ hoặc hết hạn; `404` không có vé; `422` chuyến đã hủy, đã kết thúc hoặc còn hơn 12 tiếng mới chạy.
+* **Hoàn tác**: `POST /api/v1/crm/tickets/{ticketCode}/undo-check-in`. Đơn có vé đã soát thì không hủy được cho tới khi hoàn tác.
+
 ---
 
 ## 7. Số Liệu Tổng Quan (`/api/v1/dashboard`)

@@ -399,7 +399,7 @@ class CrmBookingTransactionServiceTest {
                 .build();
 
         when(bookingRepository.findByIdWithDetails(bookingId)).thenReturn(Optional.of(booking));
-        when(ticketRepository.findByBookingItemIdIn(any())).thenReturn(List.of(ticket));
+        when(ticketRepository.findByBookingItemIdInForUpdate(any())).thenReturn(List.of(ticket));
         when(bookingRepository.save(any(Booking.class))).thenAnswer(i -> i.getArgument(0));
 
         BookingResponse response = transactionService.cancelBooking(bookingId, "Khách bận việc đột xuất", staffUser);

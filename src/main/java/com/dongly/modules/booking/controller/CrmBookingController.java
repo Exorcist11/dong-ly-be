@@ -59,9 +59,9 @@ public class CrmBookingController {
         return ResponseEntity.ok(ApiResponse.success("Lấy sơ đồ ghế chuyến xe thành công", response));
     }
 
-    @Operation(summary = "Danh sách hành khách của chuyến theo điểm đón/trả (Yêu cầu quyền BOOKING_READ)")
+    @Operation(summary = "Danh sách hành khách của chuyến theo điểm đón/trả (Yêu cầu quyền BOOKING_READ hoặc TICKET_CHECK_IN)")
     @GetMapping("/trips/{tripId}/manifest")
-    @PreAuthorize("hasAuthority('BOOKING_READ')")
+    @PreAuthorize("hasAnyAuthority('BOOKING_READ', 'TICKET_CHECK_IN')")
     public ResponseEntity<ApiResponse<com.dongly.modules.booking.dto.TripManifestResponse>> getTripManifest(
             @PathVariable UUID tripId
     ) {

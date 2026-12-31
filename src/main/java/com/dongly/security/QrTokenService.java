@@ -98,6 +98,18 @@ public class QrTokenService {
     }
 
     /**
+     * Mã vé trong QR đã xác minh chữ ký. Không dùng claim "tid" để tìm vé: các vé phát hành lần đầu
+     * mang ID khác với ID được lưu trong DB.
+     */
+    public String verifiedTicketCode(String token) {
+        Claims claims = parseAndVerifyQrToken(token);
+        if (claims.getAudience() == null || !claims.getAudience().contains(AUDIENCE) || claims.getSubject() == null) {
+            throw new IllegalArgumentException("Token không phải mã QR của vé");
+        }
+        return claims.getSubject();
+    }
+
+    /**
      * Kiểm tra nhanh tính toàn vẹn của token QR mà không ném ngoại lệ.
      */
     public boolean isValidQrToken(String token) {

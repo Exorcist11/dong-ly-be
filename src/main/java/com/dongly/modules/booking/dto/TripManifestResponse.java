@@ -34,6 +34,7 @@ public record TripManifestResponse(
             String bookingCode,
             String ticketCode,
             TicketStatus ticketStatus,
+            OffsetDateTime checkedInAt,
             @Schema(description = "Thứ tự điểm đón trên tuyến, null khi khách lên tại bến")
             Integer pickupSequence,
             String pickupStopName,
@@ -77,6 +78,7 @@ public record TripManifestResponse(
                 item.getBooking().getBookingCode(),
                 ticket != null ? ticket.getTicketCode() : null,
                 ticket != null ? ticket.getStatus() : null,
+                ticket != null ? ticket.getCheckedInAt() : null,
                 pickup != null ? pickup.getSequence() : null,
                 pickup != null ? pickup.getStopPoint().getName() : null,
                 pickup != null ? pickup.getStopPoint().getAddress() : null,
