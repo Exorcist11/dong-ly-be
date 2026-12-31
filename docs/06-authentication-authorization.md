@@ -42,6 +42,7 @@ Theo migration Flyway `V4__enhance_rbac_tables_and_seed_permissions.sql`, danh m
 * **Lịch trình chuyến (`TRIP`)**: `TRIP_READ`, `TRIP_MANAGE`, `TRIP_EXPENSE_READ`, `TRIP_EXPENSE_MANAGE` (chi phí chuyến, có lương; `V13` cấp cho `ADMIN`, `OPERATOR`).
 * **Đặt vé (`BOOKING`)**: `BOOKING_READ`, `BOOKING_MANAGE`.
 * **Vé điện tử (`TICKET`)**: `TICKET_READ`, `TICKET_CHECK_IN` (soát vé lên xe, `V12` cấp cho `ADMIN`, `OPERATOR`, `STAFF`).
+* **Tin tức (`ARTICLE`)**: `ARTICLE_MANAGE` (soạn, đăng, gỡ, xóa bài; `V14` cấp cho `ADMIN`, `OPERATOR`, `STAFF`).
 
 ---
 

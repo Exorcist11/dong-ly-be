@@ -15,6 +15,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.io.IOException;
@@ -113,6 +115,16 @@ public class GlobalExceptionHandler {
             return null;
         }
         return handleUnhandledException(ex, request);
+    }
+
+    @ExceptionHandler({MaxUploadSizeExceededException.class, MissingServletRequestPartException.class})
+    public ResponseEntity<ApiErrorResponse> handleBadUpload(Exception ex, HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                ErrorCode.INVALID_ARGUMENT.name(),
+                ex instanceof MaxUploadSizeExceededException ? "File quá lớn, tối đa 3 MB" : "Chưa chọn file",
+                request.getRequestURI()
+        ));
     }
 
     /** Thiếu tham số bắt buộc trên URL là lỗi của bên gọi, không phải lỗi hệ thống. */

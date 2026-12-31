@@ -7,6 +7,11 @@ spring:
     time-zone: UTC
     serialization:
       write-dates-as-timestamps: false
+  servlet:
+    multipart:
+      # Ảnh trong bài viết, CRM đã thu nhỏ trước khi gửi
+      max-file-size: 3MB
+      max-request-size: 4MB
   lifecycle:
     timeout-per-shutdown-phase: 30s
   jpa:

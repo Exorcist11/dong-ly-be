@@ -66,6 +66,9 @@ public class ApiRateLimitConfig implements WebMvcConfigurer {
             allowed = limiter.tryAcquire("hold:" + ip, properties.holdsPerWindow(), ACTION_WINDOW);
         } else if (path.contains("/public/bookings/") || path.contains("/public/tickets/")) {
             allowed = limiter.tryAcquire("lookup:" + ip, properties.lookupsPerWindow(), ACTION_WINDOW);
+        } else if (path.contains("/public/article")) {
+            // Đếm riêng: một bài có nhiều ảnh, và lượt đọc tin không được làm hết lượt tìm chuyến
+            allowed = limiter.tryAcquire("article:" + ip, properties.readsPerMinute() * 5, READ_WINDOW);
         } else {
             allowed = limiter.tryAcquire("read:" + ip, properties.readsPerMinute(), READ_WINDOW);
         }

@@ -393,6 +393,25 @@ Phản hồi phân trang tuân thủ mẫu:
 
 ---
 
+### 7.3. Tin tức (`/api/v1/articles`)
+
+Mọi endpoint yêu cầu `hasAuthority('ARTICLE_MANAGE')`.
+
+| Method | Endpoint | Mô tả |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/articles?keyword=&category=&status=&page=&size=` | Danh sách, không kèm `content`. |
+| `GET` | `/api/v1/articles/{id}` | Mở bài để sửa. |
+| `POST` | `/api/v1/articles` | Tạo bài. `status` là `DRAFT` hoặc `PUBLISHED`. |
+| `PUT` | `/api/v1/articles/{id}` | Sửa, đăng, gỡ. Phải gửi lại `version`; người khác vừa sửa thì trả `409`. |
+| `DELETE` | `/api/v1/articles/{id}` | Xóa hẳn. |
+| `POST` | `/api/v1/articles/images` | Tải ảnh (`multipart`, trường `file`), JPG/PNG/WebP, tối đa 3 MB. Trả mã ảnh. |
+
+* `category`: `NEWS`, `POLICY`, `PROMOTION`, `NOTICE`. Đăng bài cần đủ mô tả ngắn và nội dung.
+* `content` là Markdown. Ảnh đã tải viết `![mô tả](/article-images/{id})`; giao diện tự ghép địa chỉ API phía trước.
+* `slug` lấy từ tiêu đề và cố định từ lần đăng đầu tiên.
+
+---
+
 ## 8. Quyền Trên Nhóm Thanh Toán Trực Tuyến (`/api/v1/payments`)
 
 * Khởi tạo thanh toán: `PAYMENT_MANAGE` hoặc `BOOKING_MANAGE`.
@@ -413,8 +432,11 @@ Dùng cho ứng dụng `dong-ly-web`, không cần đăng nhập. Không trả I
 | `POST` | `/public/bookings/hold` | Giữ ghế: `tripId`, `customerName`, `customerPhone`, `passengers[{seatId, passengerName}]`, `pickupStopId`, `dropoffStopId`, `note`. Đơn có kênh `ONLINE`, giữ 30 phút (`PUBLIC_API_HOLD_MINUTES`) nhưng không quá giờ khởi hành. |
 | `POST` | `/public/bookings/lookup` | Xem đơn bằng `bookingCode` + `phone`. Sai mã hay sai số đều trả `404` giống nhau. |
 | `POST` | `/public/bookings/cancel-hold` | Khách hủy đơn `ONLINE` đang giữ chỗ bằng `bookingCode` + `phone`. |
+| `GET` | `/public/articles?category=&page=&size=` | Bài đã đăng, mới nhất trước, không kèm nội dung. |
+| `GET` | `/public/articles/{slug}` | Nội dung một bài. Bản nháp trả `404`. |
+| `GET` | `/public/article-images/{id}` | Ảnh trong bài. |
 
 * Đơn chỉ thành vé khi nhân viên ghi nhận thanh toán (`/api/v1/payments/counter/*` hoặc xác nhận CRM). Đơn `ONLINE` không thuộc riêng nhân viên nào nên ai có quyền đều xác nhận được.
-* Giới hạn theo IP, vượt mức trả `429` (`RATE_LIMITED`): 10 lượt giữ ghế và 30 lượt tra cứu/hủy mỗi 10 phút, 120 lượt xem mỗi phút. Mỗi đơn tối đa 5 ghế, mỗi số điện thoại tối đa 2 đơn đang giữ. Chỉnh bằng các biến `PUBLIC_API_*`.
+* Giới hạn theo IP, vượt mức trả `429` (`RATE_LIMITED`): 10 lượt giữ ghế và 30 lượt tra cứu/hủy mỗi 10 phút, 120 lượt xem mỗi phút (tin tức và ảnh đếm riêng, 600 lượt). Mỗi đơn tối đa 5 ghế, mỗi số điện thoại tối đa 2 đơn đang giữ. Chỉnh bằng các biến `PUBLIC_API_*`.
 * `POST /api/v1/auth/login` trả `429` sau 20 lần sai từ một IP trong 10 phút (`LOGIN_FAILURES_PER_WINDOW`).
 * Bộ đếm nằm trong bộ nhớ tiến trình: chạy nhiều instance cần chuyển sang kho dùng chung.
