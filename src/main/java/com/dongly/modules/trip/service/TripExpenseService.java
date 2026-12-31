@@ -108,7 +108,7 @@ public class TripExpenseService {
 
     private TripExpenseSheetResponse.Previous findPrevious(Trip trip) {
         return expenseRepository
-                .findPreviousTripIdsWithExpenses(trip.getRoute().getId(), trip.getDepartureTime(), Limit.of(1))
+                .findPreviousTripIdsWithExpenses(trip.getId(), trip.getRoute().getId(), trip.getDepartureTime(), Limit.of(1))
                 .stream().findFirst()
                 .map(expenseRepository::findByTripId)
                 .map(expenses -> {

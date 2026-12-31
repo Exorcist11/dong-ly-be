@@ -23,10 +23,11 @@ public interface TripExpenseRepository extends JpaRepository<TripExpense, UUID> 
     @Query("""
         SELECT t.id FROM Trip t
         WHERE t.route.id = :routeId
+          AND t.id <> :tripId
           AND t.departureTime < :before
           AND EXISTS (SELECT 1 FROM TripExpense e WHERE e.trip = t)
         ORDER BY t.departureTime DESC
     """)
-    List<UUID> findPreviousTripIdsWithExpenses(@Param("routeId") UUID routeId,
+    List<UUID> findPreviousTripIdsWithExpenses(@Param("tripId") UUID tripId, @Param("routeId") UUID routeId,
                                                @Param("before") OffsetDateTime before, Limit limit);
 }
