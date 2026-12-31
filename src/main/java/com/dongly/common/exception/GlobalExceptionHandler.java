@@ -1,19 +1,23 @@
 package com.dongly.common.exception;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.catalina.connector.ClientAbortException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -99,6 +103,30 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    /** Trình duyệt đóng kết nối giữa chừng (đóng tab, mất mạng): không còn ai để trả lời, cũng không phải lỗi. */
+    @ExceptionHandler(IOException.class)
+    public ResponseEntity<ApiErrorResponse> handleIoException(IOException ex, HttpServletRequest request) {
+        if (request.getDispatcherType() == DispatcherType.ASYNC || ex instanceof ClientAbortException) {
+            log.debug("Kết nối tại {} đã đóng: {}", request.getRequestURI(), ex.getMessage());
+            return null;
+        }
+        return handleUnhandledException(ex, request);
+    }
+
+    /** Thiếu tham số bắt buộc trên URL là lỗi của bên gọi, không phải lỗi hệ thống. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiErrorResponse> handleMissingParameter(
+            MissingServletRequestParameterException ex,
+            HttpServletRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ApiErrorResponse.of(
+                HttpStatus.BAD_REQUEST.value(),
+                ErrorCode.INVALID_ARGUMENT.name(),
+                String.format("Thiếu tham số '%s'", ex.getParameterName()),
+                request.getRequestURI()
+        ));
     }
 
     /**

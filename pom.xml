@@ -80,6 +80,13 @@
             <version>${springdoc.version}</version>
         </dependency>
 
+        <!-- Ghi file Excel cho báo cáo, nhẹ hơn nhiều so với Apache POI -->
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel</artifactId>
+            <version>0.20.4</version>
+        </dependency>
+
         <!-- JWT (JSON Web Token) -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
@@ -115,6 +122,12 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.dhatim</groupId>
+            <artifactId>fastexcel-reader</artifactId>
+            <version>0.20.4</version>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -27,13 +27,39 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Query("SELECT p FROM Payment p WHERE p.id = :id")
     Optional<Payment> findByIdForUpdate(@Param("id") UUID id);
 
-    /** Các khoản đã thu trong khoảng thời gian: [paidAt, amount]. Giao dịch đã hoàn tiền không được tính. */
+    /** Các khoản đã thu trong khoảng thời gian: [paidAt, amount], kể cả khoản sau đó được hoàn. */
     @Query("""
         SELECT p.paidAt, p.amount FROM Payment p
-        WHERE p.status = com.dongly.modules.booking.entity.PaymentStatus.PAID
+        WHERE p.status IN (com.dongly.modules.booking.entity.PaymentStatus.PAID,
+                           com.dongly.modules.booking.entity.PaymentStatus.REFUNDED)
           AND p.paidAt >= :from AND p.paidAt < :to
     """)
     List<Object[]> findPaidAmounts(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
+    /** Như {@link #findPaidAmounts} nhưng kèm đơn, khách và tuyến để lập báo cáo. */
+    @Query("""
+        SELECT p FROM Payment p
+        JOIN FETCH p.booking b
+        JOIN FETCH b.customer
+        JOIN FETCH b.trip t
+        JOIN FETCH t.route
+        WHERE p.status IN (com.dongly.modules.booking.entity.PaymentStatus.PAID,
+                           com.dongly.modules.booking.entity.PaymentStatus.REFUNDED)
+          AND p.paidAt >= :from AND p.paidAt < :to
+    """)
+    List<Payment> findCollected(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
+    /** Số ghế của từng khoản đã thu: [paymentId, count]. */
+    @Query("""
+        SELECT p.id, COUNT(i) FROM Payment p
+        JOIN p.booking b
+        JOIN b.items i
+        WHERE p.status IN (com.dongly.modules.booking.entity.PaymentStatus.PAID,
+                           com.dongly.modules.booking.entity.PaymentStatus.REFUNDED)
+          AND p.paidAt >= :from AND p.paidAt < :to
+        GROUP BY p.id
+    """)
+    List<Object[]> countSeatsOfCollected(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
 
     Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 

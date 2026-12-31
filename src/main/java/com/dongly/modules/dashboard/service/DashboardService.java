@@ -14,6 +14,7 @@ import com.dongly.modules.dashboard.dto.DashboardSummaryResponse.Occupancy;
 import com.dongly.modules.dashboard.dto.DashboardSummaryResponse.TripItem;
 import com.dongly.modules.dashboard.dto.DashboardSummaryResponse.VehicleTypeSeats;
 import com.dongly.modules.fleet.entity.VehicleType;
+import com.dongly.modules.payment.repository.PaymentAuditLogRepository;
 import com.dongly.modules.trip.entity.Trip;
 import com.dongly.modules.trip.entity.TripStatus;
 import com.dongly.modules.trip.repository.TripRepository;
@@ -47,6 +48,7 @@ public class DashboardService {
     private final BookingRepository bookingRepository;
     private final BookingItemRepository bookingItemRepository;
     private final PaymentRepository paymentRepository;
+    private final PaymentAuditLogRepository auditLogRepository;
     private final TicketRepository ticketRepository;
     private final CustomerRepository customerRepository;
 
@@ -55,6 +57,7 @@ public class DashboardService {
             BookingRepository bookingRepository,
             BookingItemRepository bookingItemRepository,
             PaymentRepository paymentRepository,
+            PaymentAuditLogRepository auditLogRepository,
             TicketRepository ticketRepository,
             CustomerRepository customerRepository
     ) {
@@ -62,6 +65,7 @@ public class DashboardService {
         this.bookingRepository = bookingRepository;
         this.bookingItemRepository = bookingItemRepository;
         this.paymentRepository = paymentRepository;
+        this.auditLogRepository = auditLogRepository;
         this.ticketRepository = ticketRepository;
         this.customerRepository = customerRepository;
     }
@@ -123,6 +127,9 @@ public class DashboardService {
         for (Object[] row : paymentRepository.findPaidAmounts(from, to)) {
             result.merge(dayOf((OffsetDateTime) row[0]), (BigDecimal) row[1], BigDecimal::add);
         }
+        // Tiền hoàn trừ vào ngày hoàn, giống báo cáo doanh thu
+        auditLogRepository.findRefunds(from, to).forEach(refund ->
+                result.merge(dayOf(refund.getCreatedAt()), refund.getAmount().negate(), BigDecimal::add));
         return result;
     }
 

@@ -360,6 +360,18 @@ Phản hồi phân trang tuân thủ mẫu:
 
 ---
 
+### 7.1. Báo cáo doanh thu (`/api/v1/reports/revenue`)
+
+| Method | Endpoint | Quyền yêu cầu | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/reports/revenue?from=&to=` | `hasAuthority('PAYMENT_READ')` | Tổng hợp theo ngày, tuyến, hình thức, kênh, nhân viên. |
+| `GET` | `/api/v1/reports/revenue/export?from=&to=` | `hasAuthority('PAYMENT_READ')` | File Excel kèm danh sách giao dịch. |
+
+* `from`, `to` dạng `YYYY-MM-DD`, tính cả hai đầu, theo giờ Việt Nam, tối đa 366 ngày.
+* Tiền thu tính theo ngày thu, tiền hoàn trừ vào ngày hoàn. Dashboard dùng cùng cách tính.
+
+---
+
 ## 8. Quyền Trên Nhóm Thanh Toán Trực Tuyến (`/api/v1/payments`)
 
 * Khởi tạo thanh toán: `PAYMENT_MANAGE` hoặc `BOOKING_MANAGE`.
