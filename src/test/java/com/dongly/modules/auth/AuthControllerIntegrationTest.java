@@ -21,12 +21,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Set;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -199,5 +203,57 @@ class AuthControllerIntegrationTest {
         mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(login.formatted("NewPassword@456")))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("Dùng lại refresh token cũ thì mọi phiên đang mở của người dùng bị thu hồi thật")
+    void reusedRefreshToken_revokesEverySession() throws Exception {
+        String first = login().get("refreshToken").asText();
+        String second = objectMapper.readTree(refresh(first)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).at("/data/refreshToken").asText();
+
+        refresh(first).andExpect(status().isUnauthorized());
+        refresh(second).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Khóa tài khoản có hiệu lực ngay với access token đã cấp")
+    void lockedUser_losesAccessImmediately() throws Exception {
+        String accessToken = login().get("accessToken").asText();
+
+        testUser.setStatus(UserStatus.LOCKED);
+        userRepository.save(testUser);
+
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("Lỗi kiểm tra dữ liệu không trả ngược mật khẩu vừa nhập")
+    void validationError_hidesPassword() throws Exception {
+        String accessToken = login().get("accessToken").asText();
+
+        mockMvc.perform(post("/api/v1/auth/change-password")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"currentPassword\":\"Password@123\",\"newPassword\":\"lo1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString("lo1"))));
+    }
+
+    private JsonNode login() throws Exception {
+        String body = mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"test_admin\",\"password\":\"Password@123\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(body).get("data");
+    }
+
+    private ResultActions refresh(String token) throws Exception {
+        return mockMvc.perform(post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"" + token + "\"}"));
     }
 }

@@ -48,6 +48,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final PasswordEncoder passwordEncoder;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final String dummyPasswordHash;
 
     public AuthService(
             UserRepository userRepository,
@@ -59,6 +60,7 @@ public class AuthService {
         this.refreshTokenRepository = refreshTokenRepository;
         this.jwtTokenProvider = jwtTokenProvider;
         this.passwordEncoder = passwordEncoder;
+        this.dummyPasswordHash = passwordEncoder.encode(generateSecureRandomToken());
     }
 
     /**
@@ -70,10 +72,14 @@ public class AuthService {
         String identifier = request.username().trim();
 
         User user = userRepository.findByUsernameOrEmailIgnoreCase(identifier)
-                .orElseThrow(() -> new AppException(
-                        ErrorCode.UNAUTHORIZED,
-                        "Tên đăng nhập hoặc mật khẩu không chính xác"
-                ));
+                .orElseGet(() -> {
+                    // Vẫn băm mật khẩu để thời gian phản hồi không để lộ tài khoản có tồn tại hay không
+                    passwordEncoder.matches(request.password(), dummyPasswordHash);
+                    throw new AppException(
+                            ErrorCode.UNAUTHORIZED,
+                            "Tên đăng nhập hoặc mật khẩu không chính xác"
+                    );
+                });
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             log.warn("Đăng nhập thất bại: sai mật khẩu cho định danh '{}'", identifier);
@@ -131,8 +137,9 @@ public class AuthService {
 
     /**
      * Làm mới Access Token thông qua Refresh Token hợp lệ (Áp dụng xoay vòng Token Rotation).
+     * Không rollback khi ném AppException, nếu không lệnh thu hồi mọi phiên lúc phát hiện token bị dùng lại sẽ mất tác dụng.
      */
-    @Transactional
+    @Transactional(noRollbackFor = AppException.class)
     public TokenResponse refresh(RefreshTokenRequest request, String clientIp) {
         String rawToken = request.refreshToken().trim();
         String tokenHash = hashToken(rawToken);

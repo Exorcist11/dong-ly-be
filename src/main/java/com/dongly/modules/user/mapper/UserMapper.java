@@ -9,6 +9,7 @@ import com.dongly.modules.user.dto.UserSummaryResponse;
 import com.dongly.modules.user.entity.Permission;
 import com.dongly.modules.user.entity.Role;
 import com.dongly.modules.user.entity.User;
+import com.dongly.modules.user.service.DefaultAdminPassword;
 
 import java.util.Collections;
 import java.util.Objects;
@@ -104,7 +105,8 @@ public final class UserMapper {
                 user.getStatus(),
                 roleCodes,
                 permissionCodes,
-                user.getCreatedAt()
+                user.getCreatedAt(),
+                DefaultAdminPassword.isUsedBy(user)
         );
     }
 

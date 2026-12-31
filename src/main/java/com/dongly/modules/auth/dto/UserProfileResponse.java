@@ -18,5 +18,7 @@ public record UserProfileResponse(
         UserStatus status,
         Set<String> roles,
         Set<String> permissions,
-        Instant createdAt
+        Instant createdAt,
+        /* Tài khoản còn dùng mật khẩu mặc định khi cài đặt, cần đổi ngay */
+        boolean mustChangePassword
 ) {}

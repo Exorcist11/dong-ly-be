@@ -1,6 +1,7 @@
 package com.dongly.modules.user.repository;
 
 import com.dongly.modules.user.entity.User;
+import com.dongly.modules.user.entity.UserStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -24,6 +25,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     @EntityGraph(attributePaths = {"roles", "roles.permissions"})
     @Query("SELECT u FROM User u WHERE LOWER(u.username) = LOWER(:identifier) OR LOWER(u.email) = LOWER(:identifier)")
     Optional<User> findByUsernameOrEmailIgnoreCase(@Param("identifier") String identifier);
+
+    @Query("SELECT u.status FROM User u WHERE u.id = :id")
+    Optional<UserStatus> findStatusById(@Param("id") UUID id);
 
     @Override
     @EntityGraph(attributePaths = {"roles"})
