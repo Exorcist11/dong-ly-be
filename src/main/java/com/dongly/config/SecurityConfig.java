@@ -66,8 +66,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
                         // Cho phép truy cập công khai các webhook & callback từ cổng thanh toán
                         .requestMatchers("/api/v1/payments/callbacks/**").permitAll()
-                        // Cho phép khách hàng tra cứu vé điện tử công khai (xác thực số điện thoại chống IDOR tại Service)
-                        .requestMatchers("/api/v1/public/tickets/**").permitAll()
+                        // API công khai của trang đặt vé: giới hạn theo IP tại ApiRateLimitConfig,
+                        // đơn và vé chỉ mở được bằng mã đơn kèm số điện thoại (kiểm tra tại Service)
+                        .requestMatchers("/api/v1/public/**").permitAll()
                         // Toàn bộ các yêu cầu còn lại (bao gồm /api/v1/auth/me, /api/v1/auth/logout, /api/v1/users/**) bắt buộc phải xác thực
                         .anyRequest().authenticated()
                 )

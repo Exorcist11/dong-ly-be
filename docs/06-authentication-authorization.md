@@ -100,6 +100,7 @@ JWT Access Token được ký bằng HMAC-SHA256 với các claims tối giản 
 
 ## 4. Các Biện Pháp An Toàn & Phòng Thủ (Defense-in-Depth)
 
+0. **Quyền mặc định**: Migration `V11` cấp cho `OPERATOR`: `ROUTE_*`, `FLEET_*`, `TRIP_*`, `BOOKING_READ`; cho `STAFF`: `ROUTE_READ`, `TRIP_READ`, `BOOKING_READ`, `BOOKING_MANAGE`, `TICKET_READ` (cộng nhóm `PAYMENT_*` đã cấp ở `V10`). Vai trò đã được quản trị viên tự cấu hình thì giữ nguyên.
 1. **Bảo vệ System Role**: Các role hệ thống (`ADMIN`, `OPERATOR`, `STAFF`, `CUSTOMER`) có cờ `is_system = true`, cấm sửa thông tin, cấm vô hiệu hóa và cấm xóa.
 2. **Chống tự nâng quyền (Anti-Privilege Escalation)**: Chỉ `ADMIN` mới có thể tạo người dùng có role `ADMIN` hoặc gán role `ADMIN` cho tài khoản khác.
 3. **Bảo vệ tài khoản Quản trị viên**: Non-admin không được sửa thông tin cá nhân hoặc khóa tài khoản của `ADMIN`.

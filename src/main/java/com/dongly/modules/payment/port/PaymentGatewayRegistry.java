@@ -34,20 +34,23 @@ public class PaymentGatewayRegistry {
             throw new AppException(ErrorCode.INVALID_ARGUMENT, "Nhà cung cấp cổng thanh toán không được để trống");
         }
         PaymentGatewayPort port = gatewayMap.get(provider.trim().toUpperCase());
-        if (port == null) {
+        if (port == null || !port.isEnabled()) {
             throw new AppException(
                     ErrorCode.INVALID_ARGUMENT,
-                    "Cổng thanh toán '" + provider + "' chưa được hỗ trợ. Các cổng khả dụng: " + gatewayMap.keySet()
+                    "Cổng thanh toán '" + provider + "' chưa được hỗ trợ. Các cổng khả dụng: " + getSupportedProviders()
             );
         }
         return port;
     }
 
     public boolean isSupported(String provider) {
-        return provider != null && gatewayMap.containsKey(provider.trim().toUpperCase());
+        return provider != null && getSupportedProviders().contains(provider.trim().toUpperCase());
     }
 
     public Set<String> getSupportedProviders() {
-        return Collections.unmodifiableSet(gatewayMap.keySet());
+        return gatewayMap.values().stream()
+                .filter(PaymentGatewayPort::isEnabled)
+                .map(port -> port.getProvider().toUpperCase())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 }

@@ -18,6 +18,8 @@ spring:
 
 server:
   port: ${PORT:8080}
+  # Lấy IP khách từ X-Forwarded-For, chỉ tin khi kết nối đến từ proxy trong mạng nội bộ
+  forward-headers-strategy: native
   servlet:
     context-path: /
   shutdown: graceful
@@ -48,7 +50,16 @@ app:
       access-token-expiration-seconds: ${JWT_ACCESS_TOKEN_EXPIRATION_SECONDS:1800}
       refresh-token-expiration-seconds: ${JWT_REFRESH_TOKEN_EXPIRATION_SECONDS:604800}
   cors:
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4200}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://localhost:4200,http://localhost:4201}
+  public-api:
+    client-ip-header: ${PUBLIC_API_CLIENT_IP_HEADER:}
+    hold-minutes: ${PUBLIC_API_HOLD_MINUTES:30}
+    max-seats-per-booking: ${PUBLIC_API_MAX_SEATS_PER_BOOKING:5}
+    max-active-holds-per-phone: ${PUBLIC_API_MAX_ACTIVE_HOLDS_PER_PHONE:2}
+    holds-per-window: ${PUBLIC_API_HOLDS_PER_WINDOW:10}
+    lookups-per-window: ${PUBLIC_API_LOOKUPS_PER_WINDOW:30}
+    reads-per-minute: ${PUBLIC_API_READS_PER_MINUTE:120}
+    login-failures-per-window: ${LOGIN_FAILURES_PER_WINDOW:20}
   payment:
     gateways:
       vnpay:
@@ -60,6 +71,6 @@ app:
         query-url: ${VNPAY_QUERY_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
         timeout-seconds: 15
       mock:
-        enabled: true
+        enabled: ${MOCK_PAYMENT_ENABLED:true}
         secret-key: ${MOCK_PAYMENT_SECRET:dongly-mock-payment-secret-key-123456}
         checkout-base-url: ${MOCK_CHECKOUT_URL:http://localhost:8080/api/v1/payments/mock-portal}

@@ -55,6 +55,7 @@ Phản hồi phân trang tuân thủ mẫu:
 | `GET` | `/api/v1/auth/me` | **AUTHENTICATED** | Lấy thông tin tài khoản hiện tại kèm roles và permissions. |
 | `POST` | `/api/v1/auth/refresh` | **PUBLIC** | Xoay vòng Refresh Token (Token Rotation) để lấy token mới. |
 | `POST` | `/api/v1/auth/logout` | **AUTHENTICATED** | Đăng xuất phiên làm việc và thu hồi Refresh Token hiện tại. |
+| `POST` | `/api/v1/auth/change-password` | **AUTHENTICATED** | Đổi mật khẩu (`currentPassword`, `newPassword` 8–64 ký tự). Sai mật khẩu hiện tại trả `422`. Thành công thì thu hồi toàn bộ Refresh Token, phải đăng nhập lại. |
 
 ---
 
@@ -221,9 +222,11 @@ Phản hồi phân trang tuân thủ mẫu:
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/crm/bookings/trips/search` | `hasAuthority('BOOKING_READ')` | Tìm kiếm chuyến xe mở bán theo ngày, tuyến đường, địa phương xuất phát/đích và từ khóa. Trả về thông tin chuyến, phương tiện, giá vé, số ghế khả dụng. |
 | `GET` | `/api/v1/crm/bookings/trips/{tripId}/seat-map` | `hasAuthority('BOOKING_READ')` | Lấy sơ đồ lưới ghế (tầng, hàng, cột), danh sách điểm đón/trả và trạng thái chiếm chỗ thời gian thực từng ghế (`AVAILABLE`, `HELD`, `BOOKED`, `LOCKED`). |
-| `POST` | `/api/v1/crm/bookings/hold` | `hasAuthority('BOOKING_CREATE')` | Giữ một hoặc nhiều ghế tạm thời (mặc định 10 phút). Chống race condition với Pessimistic Lock & DB Partial Unique Constraint. |
-| `POST` | `/api/v1/crm/bookings/{id}/confirm` | `hasAuthority('BOOKING_CREATE')` | Xác nhận booking giữ ghế thành công: kiểm tra thời hạn, quyền sở hữu, tính lại giá vé, ghi nhận thanh toán (`CASH`, `BANK_TRANSFER`, `VIETQR`) và phát hành vé điện tử. |
-| `POST` | `/api/v1/crm/bookings/{id}/cancel-hold` | `hasAuthority('BOOKING_CREATE')` | Hủy giữ ghế chủ động trước khi hết hạn bởi nhân viên sở hữu booking hoặc Quản trị viên. |
+| `POST` | `/api/v1/crm/bookings/hold` | `hasAuthority('BOOKING_MANAGE')` | Giữ một hoặc nhiều ghế tạm thời (mặc định 10 phút). Chống race condition với Pessimistic Lock & DB Partial Unique Constraint. |
+| `POST` | `/api/v1/crm/bookings/{id}/confirm` | `hasAuthority('BOOKING_MANAGE')` | Xác nhận booking giữ ghế thành công: kiểm tra thời hạn, quyền sở hữu, tính lại giá vé, ghi nhận thanh toán (`CASH`, `BANK_TRANSFER`, `VIETQR`) và phát hành vé điện tử. |
+| `POST` | `/api/v1/crm/bookings/{id}/cancel-hold` | `hasAuthority('BOOKING_MANAGE')` | Hủy giữ ghế chủ động trước khi hết hạn bởi nhân viên sở hữu booking hoặc Quản trị viên. |
+| `GET` | `/api/v1/crm/bookings/trips/{tripId}/manifest` | `hasAuthority('BOOKING_READ')` | Danh sách hành khách đã xác nhận của chuyến, xếp theo thứ tự điểm đón. |
+| `PATCH` | `/api/v1/crm/bookings/{id}/items/{itemId}/seat` | `hasAuthority('BOOKING_MANAGE')` | Đổi ghế cho một hành khách trên cùng chuyến (`newSeatId`). |
 
 ### 6.1. Tìm kiếm chuyến xe mở bán (`GET /api/v1/crm/bookings/trips/search`)
 * **Query Parameters**:
@@ -245,7 +248,7 @@ Phản hồi phân trang tuân thủ mẫu:
   * Danh sách các điểm dừng đón/trả trên tuyến kèm phụ phí.
 
 ### 6.3. Giữ ghế tạm thời (`POST /api/v1/crm/bookings/hold`)
-* **Quyền hạn**: `hasAuthority('BOOKING_CREATE')`
+* **Quyền hạn**: `hasAuthority('BOOKING_MANAGE')`
 * **Request Body**:
 ```json
 {
@@ -288,7 +291,7 @@ Phản hồi phân trang tuân thủ mẫu:
 
 ### 6.4. Xác nhận booking và phát hành vé (`POST /api/v1/crm/bookings/{id}/confirm`)
 * **Path Variable**: `id` (UUID của Booking đang ở trạng thái `HOLDING`)
-* **Quyền hạn**: `hasAuthority('BOOKING_CREATE')`
+* **Quyền hạn**: `hasAuthority('BOOKING_MANAGE')`
 * **Ràng buộc**: Phải được xác nhận bởi chính nhân viên đã giữ chỗ (hoặc người có quyền Admin); Phải còn hạn giữ ghế; Tiền thanh toán `amount` phải khớp chính xác với `totalPrice` được tính lại ở Backend.
 * **Request Body**:
 ```json
@@ -317,16 +320,61 @@ Phản hồi phân trang tuân thủ mẫu:
 * **Response Body (200 OK)**: Chuẩn `ApiResponse<BookingResponse>`.
   * Trả về thông tin chi tiết Booking, Customer, danh sách Ticket phát hành (`ticketCode`, `qrCode`, `seatNumber`), và Payment.
 * **Lỗi có thể trả về**:
-  * `410 Gone` (`SEAT_HOLD_EXPIRED`): Đã hết 10 phút giữ ghế, ghế đã được tự động giải phóng.
+  * `410 Gone` (`SEAT_HOLD_EXPIRED`): Đã hết thời hạn giữ ghế, ghế đã được tự động giải phóng.
   * `403 Forbidden` (`FORBIDDEN`): Nhân viên khác cố gắng xác nhận booking không phải do mình giữ.
   * `400 Bad Request` (`INVALID_PAYMENT_AMOUNT`): Số tiền gửi lên không khớp với giá vé backend tính toán.
   * `409 Conflict` (`BOOKING_ALREADY_CONFIRMED`): Booking đã được thanh toán và xác nhận trước đó (Idempotency).
 
 ### 6.5. Hủy giữ ghế chủ động (`POST /api/v1/crm/bookings/{id}/cancel-hold`)
 * **Path Variable**: `id` (UUID của Booking đang ở trạng thái `HOLDING`)
-* **Quyền hạn**: `hasAuthority('BOOKING_CREATE')`
+* **Quyền hạn**: `hasAuthority('BOOKING_MANAGE')`
 * **Response Body (200 OK)**: Chuẩn `ApiResponse<Void>` thông báo giải phóng ghế thành công.
 * **Lỗi có thể trả về**:
   * `403 Forbidden` (`FORBIDDEN`): Không có quyền hủy booking của người khác.
   * `400 Bad Request` (`INVALID_STATUS_TRANSITION`): Booking không ở trạng thái `HOLDING`.
 
+### 6.6. Đổi ghế (`PATCH /api/v1/crm/bookings/{id}/items/{itemId}/seat`)
+* **Request Body**: `{ "newSeatId": "<UUID ghế mới>" }`. Trả về `BookingResponse` đã cập nhật.
+* Đơn `HELD` còn hạn: đổi được sang ghế khác giá, tổng tiền tính lại.
+* Đơn `CONFIRMED`: chỉ đổi sang ghế cùng giá; mã vé giữ nguyên, mã QR được ký lại.
+* **Lỗi có thể trả về**: `409` (`SEAT_ALREADY_RESERVED`) ghế đã có người giữ/đặt; `422` chuyến đã xuất bến, khác giá hoặc vé đã check-in; lỗi `SEAT_HOLD_EXPIRED` khi hết hạn giữ chỗ.
+
+---
+
+## 7. Số Liệu Tổng Quan (`/api/v1/dashboard`)
+
+| Method | Endpoint | Quyền yêu cầu | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/dashboard/summary?range=` | `hasAuthority('BOOKING_READ')` | `range`: `TODAY` (mặc định), `LAST_7_DAYS`, `LAST_30_DAYS`. |
+
+* Mỗi chỉ số (`ticketsSold`, `revenue`, `trips`, `newCustomers`) gồm `current` và `previous` (kỳ liền trước cùng độ dài).
+* `revenue` là `null` khi người gọi không có quyền `PAYMENT_READ`.
+* `daily` luôn có tối thiểu 7 ngày để vẽ biểu đồ.
+
+---
+
+## 8. Quyền Trên Nhóm Thanh Toán Trực Tuyến (`/api/v1/payments`)
+
+* Khởi tạo thanh toán: `PAYMENT_MANAGE` hoặc `BOOKING_MANAGE`.
+* Xem trạng thái / tra theo mã giao dịch: `PAYMENT_READ` hoặc `BOOKING_READ`.
+* Cổng bị tắt trong cấu hình sẽ bị từ chối. Ở môi trường `prod`, cổng `MOCK` tắt mặc định và `VNPAY` chỉ bật khi có đủ `VNPAY_TMN_CODE` và `VNPAY_HASH_SECRET`.
+
+---
+
+## 9. API Công Khai Cho Trang Đặt Vé (`/api/v1/public`)
+
+Dùng cho ứng dụng `dong-ly-web`, không cần đăng nhập. Không trả ID nội bộ của đơn, hồ sơ khách hàng, biển số xe trước khi thanh toán hay lý do ghế bị chiếm.
+
+| Method | Endpoint | Mô tả |
+| :--- | :--- | :--- |
+| `GET` | `/public/routes` | Các cặp điểm đi - điểm đến đang khai thác. |
+| `POST` | `/public/trips/search` | Chuyến đang mở bán, chưa khởi hành trong ngày. Body: `originLocationId`, `destinationLocationId`, `departureDate`. |
+| `GET` | `/public/trips/{tripId}/seat-map` | Sơ đồ ghế (`available`), giá từng ghế, điểm đón/trả, `maxSeatsPerBooking`, `holdMinutes`. |
+| `POST` | `/public/bookings/hold` | Giữ ghế: `tripId`, `customerName`, `customerPhone`, `passengers[{seatId, passengerName}]`, `pickupStopId`, `dropoffStopId`, `note`. Đơn có kênh `ONLINE`, giữ 30 phút (`PUBLIC_API_HOLD_MINUTES`) nhưng không quá giờ khởi hành. |
+| `POST` | `/public/bookings/lookup` | Xem đơn bằng `bookingCode` + `phone`. Sai mã hay sai số đều trả `404` giống nhau. |
+| `POST` | `/public/bookings/cancel-hold` | Khách hủy đơn `ONLINE` đang giữ chỗ bằng `bookingCode` + `phone`. |
+
+* Đơn chỉ thành vé khi nhân viên ghi nhận thanh toán (`/api/v1/payments/counter/*` hoặc xác nhận CRM). Đơn `ONLINE` không thuộc riêng nhân viên nào nên ai có quyền đều xác nhận được.
+* Giới hạn theo IP, vượt mức trả `429` (`RATE_LIMITED`): 10 lượt giữ ghế và 30 lượt tra cứu/hủy mỗi 10 phút, 120 lượt xem mỗi phút. Mỗi đơn tối đa 5 ghế, mỗi số điện thoại tối đa 2 đơn đang giữ. Chỉnh bằng các biến `PUBLIC_API_*`.
+* `POST /api/v1/auth/login` trả `429` sau 20 lần sai từ một IP trong 10 phút (`LOGIN_FAILURES_PER_WINDOW`).
+* Bộ đếm nằm trong bộ nhớ tiến trình: chạy nhiều instance cần chuyển sang kho dùng chung.

@@ -40,6 +40,11 @@ public class MockPaymentGatewayAdapter implements PaymentGatewayPort {
     }
 
     @Override
+    public boolean isEnabled() {
+        return properties.getGateways().getMock().isEnabled();
+    }
+
+    @Override
     public PaymentInitResult initiatePayment(PaymentInitCommand command) {
         String mockSecret = properties.getGateways().getMock().getSecretKey();
         String baseUrl = properties.getGateways().getMock().getCheckoutBaseUrl();

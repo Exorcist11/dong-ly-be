@@ -88,7 +88,7 @@ public class PaymentOrchestratorService {
 
         OffsetDateTime now = OffsetDateTime.now();
         if (booking.getHoldExpiresAt().isBefore(now)) {
-            throw new AppException(ErrorCode.SEAT_HOLD_EXPIRED, "Thời hạn giữ ghế 10 phút đã kết thúc, đơn đặt chỗ đã hết hiệu lực");
+            throw new AppException(ErrorCode.SEAT_HOLD_EXPIRED, "Thời hạn giữ ghế đã kết thúc, đơn đặt chỗ đã hết hiệu lực");
         }
 
         // 2. Kiểm tra Idempotency key (nếu client truyền lên)

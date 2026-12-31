@@ -13,4 +13,6 @@ public interface CustomerRepository extends JpaRepository<Customer, UUID> {
     Optional<Customer> findByPhone(String phone);
 
     boolean existsByPhone(String phone);
+
+    long countByCreatedAtGreaterThanEqualAndCreatedAtLessThan(java.time.OffsetDateTime from, java.time.OffsetDateTime to);
 }

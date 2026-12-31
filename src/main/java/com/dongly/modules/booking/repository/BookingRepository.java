@@ -48,6 +48,56 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     """)
     int expireOutdatedBookings(@Param("now") OffsetDateTime now);
 
+    @Modifying
+    @Query("""
+        UPDATE Booking b
+        SET b.status = com.dongly.modules.booking.entity.BookingStatus.EXPIRED,
+            b.updatedAt = :now
+        WHERE b.trip.id = :tripId
+          AND b.status = com.dongly.modules.booking.entity.BookingStatus.HELD
+          AND b.holdExpiresAt < :now
+    """)
+    int expireOutdatedBookingsByTrip(@Param("tripId") UUID tripId, @Param("now") OffsetDateTime now);
+
+    /** Số đơn còn hạn giữ chỗ của một số điện thoại theo kênh đặt. */
+    @Query("""
+        SELECT COUNT(b) FROM Booking b
+        WHERE b.customer.phone = :phone
+          AND b.channel = :channel
+          AND b.status = com.dongly.modules.booking.entity.BookingStatus.HELD
+          AND b.holdExpiresAt > :now
+    """)
+    long countActiveHoldsByPhone(
+            @Param("phone") String phone,
+            @Param("channel") com.dongly.modules.booking.entity.BookingChannel channel,
+            @Param("now") OffsetDateTime now
+    );
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE Booking b
+        SET b.status = com.dongly.modules.booking.entity.BookingStatus.CANCELLED,
+            b.updatedBy = :actor,
+            b.updatedAt = :now
+        WHERE b.id = :id
+          AND b.status = com.dongly.modules.booking.entity.BookingStatus.HELD
+          AND b.holdExpiresAt > :now
+    """)
+    int cancelIfHeld(@Param("id") UUID id, @Param("actor") String actor, @Param("now") OffsetDateTime now);
+
+    @Query("SELECT b.trip.id FROM Booking b WHERE b.id = :id")
+    Optional<UUID> findTripIdByBookingId(@Param("id") UUID id);
+
+    /** Các đơn có thay đổi gần nhất, phục vụ dòng hoạt động trên dashboard. */
+    @Query("""
+        SELECT b FROM Booking b
+        JOIN FETCH b.trip t
+        JOIN FETCH t.route r
+        JOIN FETCH b.customer c
+        ORDER BY b.updatedAt DESC
+    """)
+    List<Booking> findRecentlyUpdated(org.springframework.data.domain.Pageable pageable);
+
     @Query(value = """
         SELECT DISTINCT b FROM Booking b
         LEFT JOIN FETCH b.trip t

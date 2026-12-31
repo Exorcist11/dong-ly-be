@@ -25,6 +25,19 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
     long countByTripRunId(UUID tripRunId);
 
+    long countByStatus(TripStatus status);
+
+    /** Các chuyến không bị hủy khởi hành trong khoảng thời gian, sắp theo giờ chạy. */
+    @Query("""
+        SELECT t FROM Trip t
+        JOIN FETCH t.route r
+        JOIN FETCH t.vehicle v
+        WHERE t.status <> com.dongly.modules.trip.entity.TripStatus.CANCELLED
+          AND t.departureTime >= :from AND t.departureTime < :to
+        ORDER BY t.departureTime ASC
+    """)
+    List<Trip> findActiveTripsDepartingBetween(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
     List<Trip> findByTripRunIdAndDepartureTimeBetween(
             UUID tripRunId,
             OffsetDateTime fromDate,

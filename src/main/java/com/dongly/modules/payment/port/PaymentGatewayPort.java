@@ -20,6 +20,11 @@ public interface PaymentGatewayPort {
     String getProvider();
 
     /**
+     * Cổng có đang được bật và cấu hình đầy đủ hay không. Cổng tắt sẽ bị từ chối ở cả khởi tạo lẫn callback.
+     */
+    boolean isEnabled();
+
+    /**
      * Khởi tạo giao dịch thanh toán và sinh URL hoặc QR thanh toán.
      */
     PaymentInitResult initiatePayment(PaymentInitCommand command);

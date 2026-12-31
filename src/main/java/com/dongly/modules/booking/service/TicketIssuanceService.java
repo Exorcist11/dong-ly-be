@@ -83,6 +83,24 @@ public class TicketIssuanceService {
         return issuedTickets;
     }
 
+    /**
+     * Ký lại mã QR theo thông tin ghế hiện tại, giữ nguyên mã vé.
+     */
+    @Transactional
+    public Ticket reissueQr(Ticket ticket, OffsetDateTime issuedAt) {
+        BookingItem item = ticket.getBookingItem();
+        ticket.setQrCodeData(qrTokenService.generateTicketQrToken(
+                ticket.getId(),
+                ticket.getTicketCode(),
+                item.getBooking().getBookingCode(),
+                item.getTrip().getCode(),
+                item.getSeatCode(),
+                item.getTrip().getDepartureTime(),
+                issuedAt
+        ));
+        return ticketRepository.save(ticket);
+    }
+
     private String generateTicketCode(OffsetDateTime time, String seatCode) {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyMMdd");
         String prefix = "TK-" + time.format(fmt) + "-" + seatCode + "-";

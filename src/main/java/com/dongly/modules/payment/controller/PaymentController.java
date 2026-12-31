@@ -35,7 +35,7 @@ public class PaymentController {
 
     @Operation(summary = "Khởi tạo thanh toán trực tuyến qua cổng (VNPAY, MOCK,...)")
     @PostMapping("/initiate")
-    @PreAuthorize("hasAuthority('BOOKING_MANAGE') or hasAuthority('BOOKING_READ') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('PAYMENT_MANAGE') or hasAuthority('BOOKING_MANAGE')")
     public ResponseEntity<ApiResponse<PaymentInitResponse>> initiatePayment(
             @Valid @RequestBody PaymentInitiateRequest request
     ) {
@@ -47,7 +47,7 @@ public class PaymentController {
 
     @Operation(summary = "Tra cứu và đồng bộ trạng thái giao dịch thanh toán theo Payment ID")
     @GetMapping("/{paymentId}/status")
-    @PreAuthorize("hasAuthority('BOOKING_READ') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('PAYMENT_READ') or hasAuthority('BOOKING_READ')")
     public ResponseEntity<ApiResponse<PaymentStatusQueryResponse>> getPaymentStatus(
             @PathVariable UUID paymentId
     ) {
@@ -57,7 +57,7 @@ public class PaymentController {
 
     @Operation(summary = "Tra cứu thông tin giao dịch thanh toán theo mã giao dịch nội bộ")
     @GetMapping("/by-transaction/{transactionCode}")
-    @PreAuthorize("hasAuthority('BOOKING_READ') or isAuthenticated()")
+    @PreAuthorize("hasAuthority('PAYMENT_READ') or hasAuthority('BOOKING_READ')")
     public ResponseEntity<ApiResponse<PaymentStatusQueryResponse>> getByTransactionCode(
             @PathVariable String transactionCode
     ) {

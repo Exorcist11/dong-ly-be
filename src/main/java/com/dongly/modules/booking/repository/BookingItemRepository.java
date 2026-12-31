@@ -65,4 +65,51 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, UUID> 
           )
     """)
     int expireOutdatedBookingItems(@Param("now") OffsetDateTime now);
+
+    @Modifying
+    @Query("""
+        UPDATE BookingItem bi
+        SET bi.status = com.dongly.modules.booking.entity.BookingItemStatus.EXPIRED,
+            bi.updatedAt = :now
+        WHERE bi.trip.id = :tripId
+          AND bi.status = com.dongly.modules.booking.entity.BookingItemStatus.HELD
+          AND bi.booking.id IN (
+            SELECT b.id FROM Booking b
+            WHERE b.status = com.dongly.modules.booking.entity.BookingStatus.EXPIRED
+          )
+    """)
+    int expireOutdatedBookingItemsByTrip(@Param("tripId") UUID tripId, @Param("now") OffsetDateTime now);
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        UPDATE BookingItem bi
+        SET bi.status = com.dongly.modules.booking.entity.BookingItemStatus.CANCELLED,
+            bi.updatedAt = :now
+        WHERE bi.booking.id = :bookingId
+          AND bi.status = com.dongly.modules.booking.entity.BookingItemStatus.HELD
+    """)
+    int cancelHeldItems(@Param("bookingId") UUID bookingId, @Param("now") OffsetDateTime now);
+
+    /** Danh sách hành khách đã xác nhận trên chuyến, kèm điểm đón/trả. */
+    @Query("""
+        SELECT bi FROM BookingItem bi
+        JOIN FETCH bi.booking b
+        JOIN FETCH b.customer c
+        LEFT JOIN FETCH bi.pickupStop ps
+        LEFT JOIN FETCH ps.stopPoint psp
+        LEFT JOIN FETCH bi.dropoffStop ds
+        LEFT JOIN FETCH ds.stopPoint dsp
+        WHERE bi.trip.id = :tripId
+          AND bi.status = com.dongly.modules.booking.entity.BookingItemStatus.CONFIRMED
+    """)
+    List<BookingItem> findConfirmedItemsForManifest(@Param("tripId") UUID tripId);
+
+    /** Số ghế đã bán theo từng chuyến: [tripId, số ghế]. */
+    @Query("""
+        SELECT bi.trip.id, COUNT(bi) FROM BookingItem bi
+        WHERE bi.trip.id IN :tripIds
+          AND bi.status = com.dongly.modules.booking.entity.BookingItemStatus.CONFIRMED
+        GROUP BY bi.trip.id
+    """)
+    List<Object[]> countConfirmedSeatsByTripIds(@Param("tripIds") Collection<UUID> tripIds);
 }

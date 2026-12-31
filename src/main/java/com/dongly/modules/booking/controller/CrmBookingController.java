@@ -59,6 +59,29 @@ public class CrmBookingController {
         return ResponseEntity.ok(ApiResponse.success("Lấy sơ đồ ghế chuyến xe thành công", response));
     }
 
+    @Operation(summary = "Danh sách hành khách của chuyến theo điểm đón/trả (Yêu cầu quyền BOOKING_READ)")
+    @GetMapping("/trips/{tripId}/manifest")
+    @PreAuthorize("hasAuthority('BOOKING_READ')")
+    public ResponseEntity<ApiResponse<com.dongly.modules.booking.dto.TripManifestResponse>> getTripManifest(
+            @PathVariable UUID tripId
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Lấy danh sách hành khách thành công", crmBookingQueryService.getTripManifest(tripId)));
+    }
+
+    @Operation(summary = "Đổi ghế cho hành khách trên cùng chuyến xe (Yêu cầu quyền BOOKING_MANAGE)")
+    @org.springframework.web.bind.annotation.PatchMapping("/{id}/items/{itemId}/seat")
+    @PreAuthorize("hasAuthority('BOOKING_MANAGE')")
+    public ResponseEntity<ApiResponse<com.dongly.modules.booking.dto.BookingResponse>> changeSeat(
+            @PathVariable UUID id,
+            @PathVariable UUID itemId,
+            @Valid @org.springframework.web.bind.annotation.RequestBody com.dongly.modules.booking.dto.ChangeSeatRequest request
+    ) {
+        com.dongly.security.CurrentUser currentUser = com.dongly.security.SecurityUtils.getCurrentUser().orElse(null);
+        return ResponseEntity.ok(ApiResponse.success("Đổi ghế thành công",
+                crmBookingTransactionService.changeSeat(id, itemId, request.newSeatId(), currentUser)));
+    }
+
     @Operation(summary = "Giữ tạm thời một hoặc nhiều ghế cho chuyến xe (Yêu cầu quyền BOOKING_MANAGE)")
     @org.springframework.web.bind.annotation.PostMapping("/hold")
     @PreAuthorize("hasAuthority('BOOKING_MANAGE')")

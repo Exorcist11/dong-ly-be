@@ -168,4 +168,36 @@ class AuthControllerIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code", is("INVALID_TOKEN")));
     }
+
+    @Test
+    @DisplayName("Đổi mật khẩu: từ chối sai mật khẩu cũ, thu hồi phiên cũ và đăng nhập được bằng mật khẩu mới")
+    void changePasswordFlow() throws Exception {
+        String login = "{\"username\":\"test_admin\",\"password\":\"%s\"}";
+        String body = mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(login.formatted("Password@123")))
+                .andReturn().getResponse().getContentAsString();
+        String accessToken = com.jayway.jsonpath.JsonPath.read(body, "$.data.accessToken");
+        String refreshToken = com.jayway.jsonpath.JsonPath.read(body, "$.data.refreshToken");
+        String change = "{\"currentPassword\":\"%s\",\"newPassword\":\"NewPassword@456\"}";
+
+        mockMvc.perform(post("/api/v1/auth/change-password").contentType(MediaType.APPLICATION_JSON)
+                        .content(change.formatted("Password@123")))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/auth/change-password").header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(change.formatted("WrongPassword")))
+                .andExpect(status().isUnprocessableEntity());
+        mockMvc.perform(post("/api/v1/auth/change-password").header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(change.formatted("Password@123")))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(login.formatted("Password@123")))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(login.formatted("NewPassword@456")))
+                .andExpect(status().isOk());
+    }
 }

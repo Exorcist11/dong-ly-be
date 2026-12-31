@@ -31,7 +31,7 @@ Dự án này được xây dựng nhằm số hóa toàn diện quy trình vậ
 * Xem chi tiết chuyến xe: Giờ xuất bến, giờ đến dự kiến, loại xe (Limousine, giường nằm), giá vé, danh sách điểm đón/trả.
 * Chọn vị trí ghế trực quan theo sơ đồ xe.
 * Nhập thông tin hành khách (hỗ trợ **Guest Booking** - không bắt buộc đăng ký tài khoản ở giai đoạn MVP).
-* Cơ chế giữ ghế tự động trong thời gian giới hạn (ví dụ: 10 phút) để khách thanh toán.
+* Cơ chế giữ ghế tự động trong thời gian giới hạn (đơn online: 30 phút) để khách thanh toán.
 * Thanh toán vé qua chuyển khoản ngân hàng hoặc tiền mặt khi lên xe.
 * Nhận vé điện tử (mã vé, thông tin chuyến, mã QR) và tra cứu vé nhanh qua `Mã đặt vé + Số điện thoại`.
 * Yêu cầu hủy vé theo chính sách hoàn/hủy cấu hình sẵn.
@@ -177,7 +177,7 @@ sequenceDiagram
     C->>FE: Chọn Trip & Chọn vị trí ghế (vd: A1, A2)
     FE->>API: POST /api/v1/bookings/hold (Khóa ghế tạm thời)
     API->>DB: Kiểm tra xung đột & Khóa bi quan/lạc quan
-    API-->>FE: Giữ ghế thành công (Hold trong 10 phút)
+    API-->>FE: Giữ ghế thành công (Hold trong 30 phút)
     C->>FE: Nhập thông tin khách, điểm đón/trả, chọn thanh toán
     FE->>API: POST /api/v1/bookings/{id}/confirm-payment
     API->>DB: Cập nhật Booking sang CONFIRMED & Sinh Ticket + QR Code
@@ -186,7 +186,7 @@ sequenceDiagram
 
 ### 7.2. Cơ Chế Giữ Ghế Tạm Thời (Seat Holding Mechanism)
 * Khi khách hàng bấm chọn ghế và tiến hành bước nhập thông tin, hệ thống lập tức đưa ghế vào trạng thái **`HELD`** gắn với `Booking` tạm thời.
-* **Thời gian giữ ghế mặc định**: **10 phút** (`holdExpiresAt = Instant.now().plusSeconds(600)`).
+* **Thời gian giữ ghế mặc định**: đơn CRM **10 phút**, đơn khách tự đặt trên web **30 phút** (không quá giờ khởi hành).
 * **Tự động giải phóng (Auto Expiration)**:
   * Một background worker / scheduler định kỳ quét các booking có trạng thái `HELD` mà `holdExpiresAt < now()`.
   * Trạng thái tự động chuyển sang `EXPIRED`.
@@ -237,14 +237,15 @@ sequenceDiagram
 
 ### 10.1. Giai Đoạn MVP (Must Have)
 * [x] **Nền tảng kỹ thuật Base System**: Spring Boot 3, Java 21, Security JWT, PostgreSQL, Flyway, Docker, Actuator, OpenAPI.
-* [ ] **Module Quản lý Tuyến & Điểm đón/trả**: Tuyến, hướng tuyến, điểm dừng theo thứ tự.
-* [ ] **Module Phương tiện & Sơ đồ ghế**: Quản lý xe, cấu hình vị trí và số lượng ghế, hồ sơ tài xế.
-* [ ] **Module Điều hành Chuyến (`TripRun` & `Trip`)**: Lập lịch đi/về, gán xe/tài xế, kiểm tra chồng chéo thời gian.
-* [ ] **Module Tìm kiếm Chuyến**: API tìm kiếm chuyến theo điểm đi, điểm đến, ngày khởi hành.
-* [ ] **Module Đặt vé & Giữ ghế an toàn**: Khóa ghế tạm thời 10 phút, kiểm soát race condition.
-* [ ] **Module Khách hàng & Thanh toán cơ bản**: Quản lý thông tin khách hàng, thanh toán tiền mặt và chuyển khoản ngân hàng.
-* [ ] **Module Vé điện tử & Tra cứu**: Sinh mã vé duy nhất, tra cứu vé qua `Mã vé + Số điện thoại`.
-* [ ] **Bảng điều khiển Quản trị (Admin Dashboard)**: Thống kê số lượng chuyến, vé bán, ghế trống, doanh thu trong ngày.
+* [x] **Module Quản lý Tuyến & Điểm đón/trả**: Tuyến, hướng tuyến, điểm dừng theo thứ tự.
+* [x] **Module Phương tiện & Sơ đồ ghế**: Quản lý xe, cấu hình vị trí và số lượng ghế, hồ sơ tài xế.
+* [x] **Module Điều hành Chuyến (`TripRun` & `Trip`)**: Lập lịch đi/về, gán xe/tài xế, kiểm tra chồng chéo thời gian.
+* [x] **Module Tìm kiếm Chuyến**: API tìm kiếm chuyến theo điểm đi, điểm đến, ngày khởi hành.
+* [x] **Module Đặt vé & Giữ ghế an toàn**: Khóa ghế tạm thời 10 phút, kiểm soát race condition.
+* [x] **Module Khách hàng & Thanh toán cơ bản**: Quản lý thông tin khách hàng, thanh toán tiền mặt và chuyển khoản ngân hàng.
+* [x] **Module Vé điện tử & Tra cứu**: Sinh mã vé duy nhất, tra cứu vé qua `Mã vé + Số điện thoại`.
+* [x] **Bảng điều khiển Quản trị (Admin Dashboard)**: Thống kê số lượng chuyến, vé bán, ghế trống, doanh thu trong ngày.
+* [x] **Trang đặt vé cho khách (`dong-ly-web`)**: Tìm chuyến, giữ ghế, tra cứu vé không cần tài khoản. Chưa có thanh toán trực tuyến.
 
 ### 10.2. Giai Đoạn Mở Rộng (Should Have)
 * Tích hợp cổng thanh toán trực tuyến tự động (VietQR động, VNPay, MoMo).

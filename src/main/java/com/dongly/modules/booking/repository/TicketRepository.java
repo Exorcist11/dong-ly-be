@@ -16,6 +16,16 @@ public interface TicketRepository extends JpaRepository<Ticket, UUID> {
 
     boolean existsByTicketCode(String ticketCode);
 
+    /** Thời điểm phát hành của các vé còn hiệu lực trong khoảng thời gian. */
+    @org.springframework.data.jpa.repository.Query("""
+        SELECT t.issuedAt FROM Ticket t
+        WHERE t.status <> com.dongly.modules.booking.entity.TicketStatus.CANCELLED
+          AND t.issuedAt >= :from AND t.issuedAt < :to
+    """)
+    java.util.List<java.time.OffsetDateTime> findIssuedTimes(
+            @org.springframework.data.repository.query.Param("from") java.time.OffsetDateTime from,
+            @org.springframework.data.repository.query.Param("to") java.time.OffsetDateTime to);
+
     @org.springframework.data.jpa.repository.Query("""
         SELECT t FROM Ticket t
         JOIN FETCH t.bookingItem bi

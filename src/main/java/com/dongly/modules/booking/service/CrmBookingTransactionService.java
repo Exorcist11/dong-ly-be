@@ -144,6 +144,10 @@ public class CrmBookingTransactionService {
             throw new BusinessRuleException("Chuyến xe đã quá giờ khởi hành, không thể giữ ghế");
         }
 
+        // Giải phóng ngay các đơn giữ chỗ quá hạn của chuyến này, không chờ scheduler,
+        // nếu không ghế đã hết hạn vẫn bị partial unique index chặn khi giữ lại
+        releaseExpiredHoldsOfTrip(tripId, now);
+
         // 2. Xác minh các ghế thuộc đúng phương tiện của chuyến xe và có trạng thái vật lý ACTIVE
         List<VehicleSeat> physicalSeats = vehicleSeatRepository.findAllById(requestedSeatIds);
         if (physicalSeats.size() != requestedSeatIds.size()) {
@@ -313,13 +317,14 @@ public class CrmBookingTransactionService {
                 }
                 bookingRepository.save(booking);
             }
-            throw new AppException(ErrorCode.SEAT_HOLD_EXPIRED, "Thời hạn giữ ghế 10 phút đã kết thúc, đơn đặt chỗ đã hết hiệu lực");
+            throw new AppException(ErrorCode.SEAT_HOLD_EXPIRED, "Thời hạn giữ ghế đã kết thúc, đơn đặt chỗ đã hết hiệu lực");
         }
 
         // 3. Kiểm tra quyền sở hữu (Ownership): chỉ nhân viên tạo hoặc ADMIN mới được xác nhận
         String staffUsername = currentUser != null ? currentUser.username() : "SYSTEM";
         boolean isAdmin = currentUser != null && currentUser.roles() != null && currentUser.roles().contains("ADMIN");
-        if (!isAdmin && booking.getCreatedBy() != null && !booking.getCreatedBy().equals(staffUsername)) {
+        // Đơn khách tự đặt trực tuyến không thuộc nhân viên nào nên ai có quyền cũng xác nhận được
+        if (!isAdmin && booking.getChannel() != BookingChannel.ONLINE && booking.getCreatedBy() != null && !booking.getCreatedBy().equals(staffUsername)) {
             throw new AppException(
                     ErrorCode.ACCESS_DENIED,
                     "Đơn giữ chỗ này được tạo bởi nhân viên '" + booking.getCreatedBy() + "', bạn không có quyền xác nhận"
@@ -516,13 +521,118 @@ public class CrmBookingTransactionService {
     @Transactional
     public int releaseExpiredHolds() {
         OffsetDateTime now = OffsetDateTime.now();
-        int updatedItems = bookingItemRepository.expireOutdatedBookingItems(now);
+        // Phải cập nhật đơn cha trước: câu lệnh cập nhật ghế chỉ quét các đơn đã ở trạng thái EXPIRED
         int updatedBookings = bookingRepository.expireOutdatedBookings(now);
+        int updatedItems = bookingItemRepository.expireOutdatedBookingItems(now);
         if (updatedBookings > 0) {
             log.info("Đã tự động giải phóng {} đơn giữ chỗ quá hạn và {} ghế liên quan",
                     updatedBookings, updatedItems);
         }
         return updatedBookings;
+    }
+
+    private void releaseExpiredHoldsOfTrip(UUID tripId, OffsetDateTime now) {
+        if (bookingRepository.expireOutdatedBookingsByTrip(tripId, now) > 0) {
+            bookingItemRepository.expireOutdatedBookingItemsByTrip(tripId, now);
+        }
+    }
+
+    /**
+     * Đổi ghế cho một hành khách trong đơn đang giữ chỗ hoặc đã xác nhận, trên cùng chuyến xe:
+     * - Khóa bi quan chuyến xe giống luồng giữ ghế để chống tranh chấp.
+     * - Đơn HELD: tính lại giá theo phụ phí của ghế mới.
+     * - Đơn CONFIRMED: chỉ cho đổi sang ghế cùng giá (đơn đã thu tiền), đồng thời ký lại mã QR của vé.
+     */
+    @Transactional
+    public BookingResponse changeSeat(UUID bookingId, UUID itemId, UUID newSeatId, CurrentUser currentUser) {
+        UUID tripId = bookingRepository.findTripIdByBookingId(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("đơn đặt vé", bookingId));
+        Trip trip = tripRepository.findByIdForUpdate(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("chuyến xe", tripId));
+
+        // Chỉ nạp đơn sau khi đã khóa chuyến để đọc đúng trạng thái mới nhất
+        Booking booking = bookingRepository.findByIdWithDetails(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("đơn đặt vé", bookingId));
+
+        OffsetDateTime now = OffsetDateTime.now();
+        if (booking.getStatus() != BookingStatus.HELD && booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new AppException(ErrorCode.INVALID_STATUS_TRANSITION,
+                    "Đơn đặt vé đang ở trạng thái " + booking.getStatus() + ", không thể đổi ghế");
+        }
+        if (booking.getStatus() == BookingStatus.HELD && booking.getHoldExpiresAt().isBefore(now)) {
+            throw new AppException(ErrorCode.SEAT_HOLD_EXPIRED, "Thời hạn giữ ghế đã kết thúc, không thể đổi ghế");
+        }
+        if (trip.getStatus() != TripStatus.SCHEDULED && trip.getStatus() != TripStatus.READY) {
+            throw new BusinessRuleException("Chuyến xe đã xuất bến, hoàn thành hoặc bị hủy, không thể đổi ghế");
+        }
+
+        BookingItem item = booking.getItems().stream()
+                .filter(i -> i.getId().equals(itemId))
+                .findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("ghế trong đơn đặt vé", itemId));
+        if (item.getSeat().getId().equals(newSeatId)) {
+            throw new BusinessRuleException("Hành khách đang ngồi đúng ghế này");
+        }
+
+        VehicleSeat newSeat = vehicleSeatRepository.findById(newSeatId)
+                .orElseThrow(() -> new ResourceNotFoundException("ghế", newSeatId));
+        if (!newSeat.getVehicle().getId().equals(trip.getVehicle().getId())) {
+            throw new BusinessRuleException("Ghế '" + newSeat.getSeatCode() + "' không thuộc phương tiện của chuyến xe này");
+        }
+        if (newSeat.getStatus() != SeatStatus.ACTIVE) {
+            throw new AppException(ErrorCode.SEAT_NOT_AVAILABLE,
+                    "Ghế '" + newSeat.getSeatCode() + "' đang tạm khóa hoặc không mở bán");
+        }
+        if (!bookingItemRepository.findConflictingSeats(tripId, List.of(newSeatId), now).isEmpty()) {
+            throw new AppException(ErrorCode.SEAT_ALREADY_RESERVED,
+                    "Ghế '" + newSeat.getSeatCode() + "' đã có người giữ hoặc đặt chỗ");
+        }
+
+        BigDecimal newExtra = newSeat.getExtraPrice() != null ? newSeat.getExtraPrice() : BigDecimal.ZERO;
+        BigDecimal difference = newExtra.subtract(item.getSeatExtraPrice());
+        Ticket ticket = null;
+        if (booking.getStatus() == BookingStatus.CONFIRMED) {
+            if (difference.signum() != 0) {
+                throw new BusinessRuleException("Đơn đã thanh toán chỉ được đổi sang ghế cùng giá. Ghế '"
+                        + newSeat.getSeatCode() + "' chênh lệch " + difference.toPlainString() + " đ");
+            }
+            ticket = ticketRepository.findByBookingItemId(itemId).orElse(null);
+            if (ticket != null && ticket.getStatus() != TicketStatus.ISSUED) {
+                throw new BusinessRuleException("Vé đã check-in hoặc đã hủy, không thể đổi ghế");
+            }
+        }
+
+        // Ghế của đơn quá hạn chưa được scheduler dọn vẫn nằm trong partial unique index
+        releaseExpiredHoldsOfTrip(tripId, now);
+
+        String oldSeatCode = item.getSeatCode();
+        String staffUsername = currentUser != null ? currentUser.username() : "SYSTEM";
+        item.setSeat(newSeat);
+        item.setSeatCode(newSeat.getSeatCode());
+        item.setSeatExtraPrice(newExtra);
+        item.setFinalPrice(item.getFinalPrice().add(difference));
+        booking.setTotalAmount(booking.getTotalAmount().add(difference));
+        booking.setUpdatedBy(staffUsername);
+        String changeNote = "Đổi ghế " + oldSeatCode + " → " + newSeat.getSeatCode() + " (" + staffUsername + ")";
+        booking.setNote(booking.getNote() == null || booking.getNote().isBlank()
+                ? changeNote : booking.getNote() + " | " + changeNote);
+
+        Booking saved;
+        try {
+            saved = bookingRepository.saveAndFlush(booking);
+        } catch (DataIntegrityViolationException e) {
+            throw new AppException(ErrorCode.SEAT_ALREADY_RESERVED,
+                    "Ghế vừa được giữ bởi nhân viên khác tại cùng thời điểm. Vui lòng chọn ghế khác.");
+        }
+        if (ticket != null) {
+            ticketIssuanceService.reissueQr(ticket, now);
+        }
+
+        log.info("Đổi ghế thành công: bookingCode={}, {} -> {}, staff={}",
+                saved.getBookingCode(), oldSeatCode, newSeat.getSeatCode(), staffUsername);
+        Map<UUID, Ticket> ticketMap = ticketRepository.findByBookingId(bookingId).stream()
+                .collect(Collectors.toMap(t -> t.getBookingItem().getId(), Function.identity(), (a, b) -> a));
+        return BookingResponse.fromEntity(saved, ticketMap);
     }
 
     private String generateBookingCode(OffsetDateTime time) {

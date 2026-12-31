@@ -27,6 +27,14 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
     @Query("SELECT p FROM Payment p WHERE p.id = :id")
     Optional<Payment> findByIdForUpdate(@Param("id") UUID id);
 
+    /** Các khoản đã thu trong khoảng thời gian: [paidAt, amount]. Giao dịch đã hoàn tiền không được tính. */
+    @Query("""
+        SELECT p.paidAt, p.amount FROM Payment p
+        WHERE p.status = com.dongly.modules.booking.entity.PaymentStatus.PAID
+          AND p.paidAt >= :from AND p.paidAt < :to
+    """)
+    List<Object[]> findPaidAmounts(@Param("from") OffsetDateTime from, @Param("to") OffsetDateTime to);
+
     Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 
     List<Payment> findByBookingIdOrderByCreatedAtDesc(UUID bookingId);

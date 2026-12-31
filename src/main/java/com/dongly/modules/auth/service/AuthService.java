@@ -3,6 +3,7 @@ package com.dongly.modules.auth.service;
 import com.dongly.common.exception.AppException;
 import com.dongly.common.exception.ErrorCode;
 import com.dongly.common.exception.ResourceNotFoundException;
+import com.dongly.modules.auth.dto.ChangePasswordRequest;
 import com.dongly.modules.auth.dto.LoginRequest;
 import com.dongly.modules.auth.dto.LogoutRequest;
 import com.dongly.modules.auth.dto.RefreshTokenRequest;
@@ -219,6 +220,29 @@ public class AuthService {
                     token.revoke();
                     refreshTokenRepository.save(token);
                 });
+    }
+
+    /**
+     * Đổi mật khẩu của chính người dùng hiện tại và thu hồi mọi phiên đăng nhập đang hoạt động.
+     */
+    @Transactional
+    public void changePassword(ChangePasswordRequest request, CurrentUser currentUser) {
+        User user = userRepository.findById(currentUser.id())
+                .orElseThrow(() -> new ResourceNotFoundException("Người dùng", currentUser.id()));
+
+        // Không trả 401 vì client sẽ hiểu nhầm là token hết hạn và tự làm mới phiên
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            log.warn("Đổi mật khẩu thất bại: sai mật khẩu hiện tại của tài khoản '{}'", user.getUsername());
+            throw new AppException(ErrorCode.BUSINESS_RULE_VIOLATION, "Mật khẩu hiện tại không chính xác");
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPasswordHash())) {
+            throw new AppException(ErrorCode.BUSINESS_RULE_VIOLATION, "Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllActiveTokensByUserId(user.getId());
+        log.info("Tài khoản '{}' đã đổi mật khẩu", user.getUsername());
     }
 
     /**

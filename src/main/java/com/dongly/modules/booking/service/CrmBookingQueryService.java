@@ -204,6 +204,23 @@ public class CrmBookingQueryService {
     }
 
     /**
+     * Danh sách hành khách đã xác nhận của chuyến, xếp theo thứ tự điểm đón rồi đến mã ghế,
+     * phục vụ tài xế và phụ xe đón khách.
+     */
+    @Transactional(readOnly = true)
+    public com.dongly.modules.booking.dto.TripManifestResponse getTripManifest(UUID tripId) {
+        Trip trip = tripRepository.findByIdWithDetails(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("chuyến xe", tripId));
+        List<com.dongly.modules.booking.entity.BookingItem> items =
+                bookingItemRepository.findConfirmedItemsForManifest(tripId);
+        Map<UUID, com.dongly.modules.booking.entity.Ticket> tickets = items.isEmpty()
+                ? Map.of()
+                : ticketRepository.findByBookingItemIdIn(items.stream().map(i -> i.getId()).toList()).stream()
+                        .collect(Collectors.toMap(t -> t.getBookingItem().getId(), Function.identity(), (a, b) -> a));
+        return com.dongly.modules.booking.dto.TripManifestResponse.of(trip, items, tickets);
+    }
+
+    /**
      * Lấy sơ đồ ghế chi tiết và tính toán trạng thái chiếm chỗ thời gian thực của một Trip cụ thể
      */
     @Transactional(readOnly = true)

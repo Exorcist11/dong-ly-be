@@ -20,3 +20,20 @@ logging:
     root: INFO
     com.dongly: INFO
     org.springframework.web: WARN
+
+# Không công khai tài liệu API ở production; bật tạm bằng SWAGGER_ENABLED=true khi cần
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+
+app:
+  payment:
+    gateways:
+      vnpay:
+        # Không dùng khóa demo ở production: thiếu cấu hình thì cổng tự tắt
+        tmn-code: ${VNPAY_TMN_CODE:}
+        hash-secret: ${VNPAY_HASH_SECRET:}
+      mock:
+        enabled: ${MOCK_PAYMENT_ENABLED:false}

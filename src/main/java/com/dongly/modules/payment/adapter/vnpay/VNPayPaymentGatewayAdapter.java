@@ -44,6 +44,15 @@ public class VNPayPaymentGatewayAdapter implements PaymentGatewayPort {
     }
 
     @Override
+    public boolean isEnabled() {
+        var config = properties.getGateways().getVnpay();
+        // Thiếu khóa bí mật thì không thể xác minh chữ ký callback, coi như cổng đang tắt
+        return config.isEnabled()
+                && config.getHashSecret() != null && !config.getHashSecret().isBlank()
+                && config.getTmnCode() != null && !config.getTmnCode().isBlank();
+    }
+
+    @Override
     public PaymentInitResult initiatePayment(PaymentInitCommand command) {
         var vnpayConfig = properties.getGateways().getVnpay();
         if (!vnpayConfig.isEnabled()) {

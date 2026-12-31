@@ -3,6 +3,7 @@ package com.dongly.modules.auth.controller;
 import com.dongly.common.api.ApiResponse;
 import com.dongly.common.exception.AppException;
 import com.dongly.common.exception.ErrorCode;
+import com.dongly.modules.auth.dto.ChangePasswordRequest;
 import com.dongly.modules.auth.dto.LoginRequest;
 import com.dongly.modules.auth.dto.LogoutRequest;
 import com.dongly.modules.auth.dto.RefreshTokenRequest;
@@ -42,7 +43,7 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest
     ) {
-        String clientIp = extractClientIp(httpRequest);
+        String clientIp = httpRequest.getRemoteAddr();
         TokenResponse tokenResponse = authService.login(request, clientIp);
         return ResponseEntity.ok(ApiResponse.success("Đăng nhập thành công", tokenResponse));
     }
@@ -53,7 +54,7 @@ public class AuthController {
             @Valid @RequestBody RefreshTokenRequest request,
             HttpServletRequest httpRequest
     ) {
-        String clientIp = extractClientIp(httpRequest);
+        String clientIp = httpRequest.getRemoteAddr();
         TokenResponse tokenResponse = authService.refresh(request, clientIp);
         return ResponseEntity.ok(ApiResponse.success("Làm mới mã thông báo thành công", tokenResponse));
     }
@@ -78,13 +79,13 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Lấy thông tin người dùng thành công", profile));
     }
 
-    private String extractClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        } else if (ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
-        }
-        return ip;
+    @Operation(summary = "Đổi mật khẩu của người dùng hiện tại (thu hồi toàn bộ phiên đăng nhập)")
+    @PostMapping("/change-password")
+    public ResponseEntity<ApiResponse<Void>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        CurrentUser currentUser = SecurityUtils.getCurrentUser()
+                .orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED, "Yêu cầu xác thực tài khoản"));
+
+        authService.changePassword(request, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok("Đổi mật khẩu thành công. Vui lòng đăng nhập lại."));
     }
 }

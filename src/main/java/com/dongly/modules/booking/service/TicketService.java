@@ -121,15 +121,13 @@ public class TicketService {
                 .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Không tìm thấy đơn đặt vé với thông tin đã cung cấp"));
 
         String customerPhone = booking.getCustomer() != null ? booking.getCustomer().getPhone() : "";
-        String cleanPhone = phone.trim().replaceAll("\\s+", "");
-        String cleanCustomerPhone = customerPhone.replaceAll("\\s+", "");
+        String cleanPhone = normalizePhone(phone);
 
         // So khớp số điện thoại người đặt hoặc số điện thoại hành khách trong đơn
-        boolean phoneMatchesCustomer = cleanCustomerPhone.endsWith(cleanPhone) || cleanPhone.endsWith(cleanCustomerPhone);
-        boolean phoneMatchesPassenger = booking.getItems().stream().anyMatch(item -> {
-            String pPhone = item.getPassengerPhone() != null ? item.getPassengerPhone().replaceAll("\\s+", "") : "";
-            return !pPhone.isEmpty() && (pPhone.endsWith(cleanPhone) || cleanPhone.endsWith(pPhone));
-        });
+        // Bắt buộc khớp toàn bộ số: so khớp phần đuôi cho phép dò vé chỉ với một chữ số cuối
+        boolean phoneMatchesCustomer = !cleanPhone.isEmpty() && cleanPhone.equals(normalizePhone(customerPhone));
+        boolean phoneMatchesPassenger = !cleanPhone.isEmpty() && booking.getItems().stream()
+                .anyMatch(item -> cleanPhone.equals(normalizePhone(item.getPassengerPhone())));
 
         if (!phoneMatchesCustomer && !phoneMatchesPassenger) {
             throw new AppException(ErrorCode.ACCESS_DENIED, "Số điện thoại không khớp với thông tin đơn đặt vé");
@@ -137,5 +135,14 @@ public class TicketService {
 
         List<Ticket> tickets = ticketRepository.findByBookingId(booking.getId());
         return tickets.stream().map(TicketResponse::fromEntity).toList();
+    }
+
+    /** Đưa số điện thoại về dạng 0xxxxxxxxx: bỏ ký tự ngăn cách và đổi đầu số +84/84. */
+    static String normalizePhone(String phone) {
+        if (phone == null) {
+            return "";
+        }
+        String digits = phone.replaceAll("\\D", "");
+        return digits.startsWith("84") && digits.length() == 11 ? "0" + digits.substring(2) : digits;
     }
 }
