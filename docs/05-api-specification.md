@@ -370,6 +370,13 @@ Phản hồi phân trang tuân thủ mẫu:
 * `from`, `to` dạng `YYYY-MM-DD`, tính cả hai đầu, theo giờ Việt Nam, tối đa 366 ngày.
 * Tiền thu tính theo ngày thu, tiền hoàn trừ vào ngày hoàn. Dashboard dùng cùng cách tính.
 
+### 7.2. Thông báo khách đặt trên web (`/api/v1/crm/online-bookings`)
+
+| Method | Endpoint | Quyền yêu cầu | Mô tả |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/crm/online-bookings` | `hasAuthority('BOOKING_READ')` | Tối đa 20 đơn trong 24 giờ qua. |
+| `GET` | `/api/v1/crm/online-bookings/stream` | `hasAuthority('BOOKING_READ')` | Kênh SSE. Sự kiện `booking` báo có đơn mới và không kèm dữ liệu; client gọi API trên để đọc. |
+
 ---
 
 ## 8. Quyền Trên Nhóm Thanh Toán Trực Tuyến (`/api/v1/payments`)

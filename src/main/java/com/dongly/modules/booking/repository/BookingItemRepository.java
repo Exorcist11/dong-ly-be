@@ -112,4 +112,8 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, UUID> 
         GROUP BY bi.trip.id
     """)
     List<Object[]> countConfirmedSeatsByTripIds(@Param("tripIds") Collection<UUID> tripIds);
+
+    /** Mã ghế theo đơn: [bookingId, seatCode]. */
+    @Query("SELECT i.booking.id, i.seatCode FROM BookingItem i WHERE i.booking.id IN :bookingIds ORDER BY i.seatCode")
+    List<Object[]> findSeatCodes(@Param("bookingIds") java.util.Collection<UUID> bookingIds);
 }

@@ -3,6 +3,7 @@ package com.dongly.config;
 import com.dongly.security.JwtAccessDeniedHandler;
 import com.dongly.security.JwtAuthenticationEntryPoint;
 import com.dongly.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -54,6 +55,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> auth
+                        // Lượt kết thúc của kết nối SSE: request gốc đã được xác thực, lượt này không nhận từ bên ngoài
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         // Cho phép truy cập công khai các endpoint tài liệu & kiểm tra sức khỏe
                         .requestMatchers(
                                 "/actuator/health",

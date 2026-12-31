@@ -27,6 +27,7 @@ import com.dongly.modules.trip.entity.Trip;
 import com.dongly.modules.trip.entity.TripStatus;
 import com.dongly.modules.trip.repository.TripRepository;
 import com.dongly.security.CurrentUser;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -68,6 +69,7 @@ public class PublicBookingService {
     private final BookingItemRepository bookingItemRepository;
     private final TicketRepository ticketRepository;
     private final PublicApiProperties properties;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PublicBookingService(
             CrmBookingQueryService queryService,
@@ -78,7 +80,8 @@ public class PublicBookingService {
             BookingRepository bookingRepository,
             BookingItemRepository bookingItemRepository,
             TicketRepository ticketRepository,
-            PublicApiProperties properties
+            PublicApiProperties properties,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.queryService = queryService;
         this.transactionService = transactionService;
@@ -89,6 +92,7 @@ public class PublicBookingService {
         this.bookingItemRepository = bookingItemRepository;
         this.ticketRepository = ticketRepository;
         this.properties = properties;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -159,7 +163,9 @@ public class PublicBookingService {
 
             Booking booking = bookingRepository.findByIdWithDetails(bookingId).orElseThrow();
             applyOnlineDetails(booking, request, pickup, dropoff, now);
-            return PublicBookingResponse.from(bookingRepository.saveAndFlush(booking), Map.of(), now);
+            Booking saved = bookingRepository.saveAndFlush(booking);
+            eventPublisher.publishEvent(new OnlineBookingNoticeService.OnlineBookingHeld(saved.getBookingCode()));
+            return PublicBookingResponse.from(saved, Map.of(), now);
         } catch (DataIntegrityViolationException e) {
             throw new AppException(ErrorCode.SEAT_ALREADY_RESERVED,
                     "Ghế vừa có người khác giữ. Vui lòng tải lại sơ đồ và chọn ghế khác");

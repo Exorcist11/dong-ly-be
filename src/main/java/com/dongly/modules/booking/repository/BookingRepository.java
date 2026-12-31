@@ -88,6 +88,17 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
     @Query("SELECT b.trip.id FROM Booking b WHERE b.id = :id")
     Optional<UUID> findTripIdByBookingId(@Param("id") UUID id);
 
+    /** Đơn khách tự đặt trên web từ một thời điểm, mới nhất trước. */
+    @Query("""
+        SELECT b FROM Booking b
+        JOIN FETCH b.trip t
+        JOIN FETCH t.route r
+        JOIN FETCH b.customer c
+        WHERE b.channel = com.dongly.modules.booking.entity.BookingChannel.ONLINE AND b.createdAt >= :since
+        ORDER BY b.createdAt DESC
+    """)
+    List<Booking> findRecentOnline(@Param("since") OffsetDateTime since, org.springframework.data.domain.Pageable pageable);
+
     /** Các đơn có thay đổi gần nhất, phục vụ dòng hoạt động trên dashboard. */
     @Query("""
         SELECT b FROM Booking b
